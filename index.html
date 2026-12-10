@@ -167,7 +167,7 @@ function renderRoleNav(){
    "Control Owner":[["home","Dashboard"],["controls","Control Library"],["history","Audit Trail"]],
    "Control Approver":[["home","Dashboard"],["approver","Approver Queue"]],
    "Control Manager":[["home","Dashboard"],["cxo","CXO Level View"]],
-   "CXO":[["cxo","CXO Dashboard"],["manager","Manager Dashboard"]]
+   "CXO":[["cxo","CXO Dashboard"]]
   }[r];
   html=nav.map(x=>`<div class="nav ${x[0]===page?"active":""}" data-route="${x[0]}">${x[1]}</div>`).join("");
  }
