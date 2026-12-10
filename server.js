@@ -7,7 +7,10 @@ const path = require("path");
 const PORT = process.env.PORT || 3000;
 const API_KEY = process.env.GEMINI_API_KEY || "";
 const MODEL = process.env.GEMINI_MODEL || "gemini-2.5-flash";
-const PUBLIC = path.join(__dirname, "public");
+// The website files sit next to server.js (no "public" folder), so serve from here,
+// but ONLY these files, so server.js, package.json and state.json are never exposed.
+const PUBLIC = __dirname;
+const ALLOWED = new Set(["index.html", "pdf.min.js", "pdf.worker.min.js", "xlsx.full.min.js"]);
 const STATE_FILE = process.env.STATE_FILE || path.join(__dirname, "state.json");
 const ACCESS_CODE = process.env.ACCESS_CODE || ""; // optional simple password for the whole site
 const MAX_ROWS = 400; // rows per file sent to the AI (keeps within free limits)
@@ -118,7 +121,7 @@ const server = http.createServer(async (req, res) => {
     // static files
     let p = decodeURIComponent(u.pathname); if (p === "/") p = "/index.html";
     const file = path.normalize(path.join(PUBLIC, p));
-    if (!file.startsWith(PUBLIC) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) { res.writeHead(404); return res.end("Not found"); }
+    if (!file.startsWith(PUBLIC) || !ALLOWED.has(path.relative(PUBLIC, file)) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) { res.writeHead(404); return res.end("Not found"); }
     res.writeHead(200, { "Content-Type": MIME[path.extname(file)] || "application/octet-stream", "Cache-Control": "no-cache" });
     fs.createReadStream(file).pipe(res);
   } catch (e) {
