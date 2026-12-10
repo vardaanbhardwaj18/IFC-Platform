@@ -66,7 +66,8 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:var(--ink)!import
 .modal{border-radius:4px;background:var(--paper);border-top:4px solid var(--brass);animation:pop .2s ease both}
 .modal-h{border-bottom:1px solid var(--line)}.modal-h h3{font-family:var(--serif)}
 @keyframes pop{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
-.toast{border-radius:2px;background:var(--ink);border-left:4px solid var(--brass);animation:slideIn .25s ease}
+.toast{border-radius:2px;background:var(--ink);border-left:4px solid var(--brass);animation:slideIn .25s ease;z-index:99999;max-width:min(520px,92vw);line-height:1.45;font-size:14px;cursor:pointer;box-shadow:0 10px 40px rgba(0,0,0,.45)}
+.toast.err{background:#5a1a17;border-left-color:#ff6b5e}
 @keyframes slideIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
 .empty{padding:36px;border:1px dashed #c9c4b4;border-radius:var(--r);background:transparent}
 .infoBox,.small{border-radius:var(--r);background:#faf8f1;border:1px solid var(--line)}
@@ -149,7 +150,8 @@ function getRcmFiles(){try{return JSON.parse(localStorage.getItem("aglius_rcm_fi
 function setRcmFiles(f){localStorage.setItem("aglius_rcm_files",JSON.stringify(f));pushState()}
 function esc(t){return String(t==null?"":t).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function save(){localStorage.setItem("aglius_controls",JSON.stringify(controls));localStorage.setItem("aglius_events",JSON.stringify(events));pushState()}
-function toast(t){let e=document.getElementById("toast");e.textContent=t;e.style.display="block";setTimeout(()=>e.style.display="none",2400)}
+let toastTimer;
+function toast(t){let e=document.getElementById("toast"),isErr=/fail|error|could not|no testing prompt|select|must be|required|not configured/i.test(String(t));e.textContent=t;e.classList.toggle("err",isErr);e.style.display="block";e.onclick=()=>{e.style.display="none";clearTimeout(toastTimer)};clearTimeout(toastTimer);toastTimer=setTimeout(()=>e.style.display="none",isErr?7000:3000)}
 function status(s){let cls=s==="Passed"?"pass":s==="Pending Approval"?"pending":s==="Failed"?"fail":"info";return `<span class="pill ${cls}">${s}</span>`}
 function kpi(label,val,cls=""){return `<div class="card"><div class="label">${label}</div><div class="value ${cls}">${val}</div></div>`}
 const adminNav=[["admin-processes","Process Management"],["admin-rcm","RCM Upload"],["admin-controls","Controls"]];
