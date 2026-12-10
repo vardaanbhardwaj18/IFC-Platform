@@ -50,9 +50,10 @@ async function runAI(payload) {
 Respond ONLY with JSON of this shape:
 {"overall_result":"PASSED" or "FAILED" (optionally with a short reason),
  "summary":"2-4 sentence plain-English summary",
- "columns":["Record","Check 1",...],  // table columns, first is the record identifier
+ "columns":["Record","Check 1",...,"Remarks"],  // table columns, first is the record identifier, the LAST column must always be "Remarks"
  "records":[{"<column>":"value", ...}],  // one object per sample record, using exactly the columns above; use values like "MATCHED", "EXCEPTION", "NOT FOUND"
  "exceptions":[{"record":"","failed_field":"","system_value":"","evidence_value":"","variance":"","reason":""}]}
+REMARKS RULES: every record must have a "Remarks" value written in plain, simple English for a non-technical finance person. No jargon, no formulas, no column names in code style. For a record with no issue write "All checks passed. No issue found." For a record with one or more exceptions explain in one or two short sentences what is wrong, what the correct value should be, and the rupee or unit difference, for example: "The customer was charged 2.25% interest, but the contract says 2.5% for a 3-month delay. So INR 1,312.50 too little was charged." Use the same plain wording in the "reason" field of exceptions.
 If there are no exceptions, return an empty exceptions array and overall_result PASSED.`;
   const user = JSON.stringify({
     testing_prompt: payload.prompt,
@@ -78,6 +79,17 @@ If there are no exceptions, return an empty exceptions array and overall_result 
       try { parsed = JSON.parse(raw); } catch (e) { parsed = JSON.parse(raw.replace(/^```json\s*|```$/g, "")); }
       parsed.records = Array.isArray(parsed.records) ? parsed.records : [];
       parsed.exceptions = Array.isArray(parsed.exceptions) ? parsed.exceptions : [];
+      // Make sure the table always has a plain-language "Remarks" column, even if the AI forgot it.
+      if (!Array.isArray(parsed.columns) || !parsed.columns.length) parsed.columns = parsed.records[0] ? Object.keys(parsed.records[0]) : [];
+      if (parsed.columns.length && !parsed.columns.includes("Remarks")) parsed.columns.push("Remarks");
+      const idCol = parsed.columns[0], notesByRecord = {};
+      parsed.exceptions.forEach(x => { const k = String(x.record == null ? "" : x.record).trim(); (notesByRecord[k] = notesByRecord[k] || []).push(String(x.reason || "").trim()); });
+      parsed.records.forEach(r => {
+        if (r["Remarks"] && String(r["Remarks"]).trim()) return;
+        const k = String(r[idCol] == null ? "" : r[idCol]).trim();
+        const flagged = Object.keys(r).some(c => c !== "Remarks" && /EXCEPTION|NOT FOUND|FAIL/i.test(String(r[c])));
+        r["Remarks"] = notesByRecord[k] ? notesByRecord[k].filter(Boolean).join(" ") : (flagged ? "One or more checks did not match. Please review this record." : "All checks passed. No issue found.");
+      });
       return parsed;
     }
     lastErr = (j.error && j.error.message) || ("AI error " + r.status);
