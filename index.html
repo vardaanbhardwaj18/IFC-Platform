@@ -1,0 +1,475 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>IFC Platform POC</title>
+<style>
+:root{--purple:#4f2d7f;--deep:#25153f;--teal:#00a7b5;--bg:#f4f5f8;--text:#20232b;--muted:#69717d;--line:#e5e7ec;--green:#17835b;--red:#c43d47;--amber:#b77a12}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);font-family:Inter,Segoe UI,Arial,sans-serif;color:var(--text)}
+button,input,select,textarea{font:inherit}.shell{display:flex;min-height:100vh}.sidebar{width:250px;background:var(--deep);color:#fff;padding:22px 16px;position:fixed;inset:0 auto 0 0}.brand{font-size:24px;font-weight:800;padding:5px 10px}.brand i{font-style:normal;color:var(--teal)}.entity{font-size:12px;color:#c9bfd9;padding:7px 10px 24px}.nav{padding:11px 13px;border-radius:8px;margin:4px 0;color:#d9d1e4;cursor:pointer;font-size:13px}.nav.active,.nav:hover{background:#4f2d7f;color:#fff}.nav-section{font-size:10px;text-transform:uppercase;letter-spacing:.12em;color:#9385a6;margin:20px 13px 7px}.process-mini{font-size:11px;color:#bdb3c9;padding:5px 13px;border-left:2px solid #4f2d7f;margin:2px 0}.process-mini:hover{color:#fff}.main{margin-left:250px;width:calc(100% - 250px);padding:26px 32px}.top{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:22px}.title{font-size:26px;font-weight:800}.sub{font-size:12px;color:var(--muted);margin-top:4px}.rolebox{background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px 12px;font-size:12px}.rolebox select{border:0;font-weight:700;outline:0}.page{display:none}.page.active{display:block}.hero{background:linear-gradient(110deg,#25153f,#4f2d7f);border-radius:14px;color:#fff;padding:25px;margin-bottom:18px}.hero h2{margin:0 0 7px}.hero p{margin:0;color:#ded6e9;font-size:13px}.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:18px}.card,.panel{background:#fff;border:1px solid var(--line);border-radius:12px}.card{padding:18px}.label{font-size:11px;color:#747b87}.value{font-size:29px;font-weight:800;margin-top:7px}.green{color:var(--green)}.red{color:var(--red)}.amber{color:var(--amber)}.teal{color:#008995}.panel{padding:18px;margin-bottom:16px}.panel h3{margin:0 0 13px;font-size:15px}.grid2{display:grid;grid-template-columns:1.45fr 1fr;gap:16px}.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}.table{width:100%;border-collapse:collapse;font-size:12px}.table th{background:#f7f8fa;color:#626a76;text-align:left}.table th,.table td{padding:11px;border-bottom:1px solid #edf0f3;vertical-align:top}.table tr.clickable{cursor:pointer}.table tr.clickable:hover{background:#fbf9fd}.pill{display:inline-block;padding:5px 9px;border-radius:20px;font-size:10px;font-weight:800}.pill.pass{background:#e7f6ef;color:#146d4a}.pill.fail{background:#fdebed;color:#a12f3b}.pill.pending{background:#fff2d9;color:#95630d}.pill.info{background:#e9f5f7;color:#00717b}.btn{border:0;border-radius:7px;padding:9px 13px;font-weight:700;cursor:pointer}.primary{background:var(--purple);color:#fff}.secondary{background:#eef0f4;color:#343943}.success{background:var(--green);color:#fff}.danger{background:var(--red);color:#fff}.toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.muted{color:var(--muted);font-size:12px}.drop{border:2px dashed #cdd1d9;border-radius:10px;padding:26px;text-align:center;color:#747b87}.file{padding:11px;border:1px solid #e3e5e9;background:#fafbfc;border-radius:8px;margin:7px 0;font-size:12px}.result{border-radius:9px;padding:15px;margin-top:15px}.result.ok{background:#eaf7f1;border:1px solid #bde5d2}.result.bad{background:#fff0f1;border:1px solid #efc3c8}.result h4{margin:0 0 7px}.exception{background:#fff8f8;border:1px solid #efcfd2;border-left:4px solid var(--red);padding:12px;border-radius:7px;margin:8px 0;font-size:12px}.infoBox{background:#f5f8fc;border:1px solid #e1e6ee;padding:12px;border-radius:8px;font-size:12px}.small{background:#fafbfc;border:1px solid #e6e8ed;border-radius:8px;padding:13px}.small b{display:block;font-size:17px;margin-top:4px}.timeline{border-left:2px solid #ddd;margin-left:8px;padding-left:18px}.event{margin:0 0 14px;position:relative}.event:before{content:"";width:8px;height:8px;background:var(--purple);border-radius:50%;position:absolute;left:-23px;top:5px}.event .t{font-size:11px;color:var(--muted)}.toast{position:fixed;right:25px;bottom:25px;background:#25153f;color:#fff;padding:13px 17px;border-radius:8px;display:none;box-shadow:0 8px 30px #0002}.empty{padding:25px;text-align:center;color:var(--muted);font-size:12px}.export{margin-left:auto}.reason{font-size:11px;color:#59616e}.metric-row{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:10px}.mini-bar{height:7px;background:#eef0f4;border-radius:10px;overflow:hidden;margin-top:7px}.mini-bar span{display:block;height:100%;background:var(--teal)}.process-card{padding:13px;border:1px solid #e7e9ee;border-radius:9px;background:#fff}.process-card b{font-size:12px}.process-card .num{font-size:21px;font-weight:800;margin-top:5px}
+.ctl-bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:14px}.ctl-bar input,.ctl-bar select{padding:9px 11px;border:1px solid #d5d8de;border-radius:8px;background:#fff;min-width:170px}.ctl-bar .cnt{margin-left:auto;font-size:12px;color:var(--muted)}.tag{display:inline-block;padding:3px 9px;border-radius:12px;font-size:10px;font-weight:800;background:#eef0f4;color:#555}.tag.key{background:#fdebed;color:#a12f3b}.tag.active{background:#e7f6ef;color:#146d4a}.cid{font-family:Consolas,monospace;font-weight:700;color:#4f2d7f}.icon{background:none;border:0;cursor:pointer;font-size:15px;padding:3px 6px}.pager{display:flex;justify-content:flex-end;align-items:center;gap:6px;margin-top:12px;font-size:12px}.pager button{border:1px solid #d5d8de;background:#fff;border-radius:6px;padding:4px 10px;cursor:pointer}.pager button.cur{background:var(--purple);color:#fff;border-color:var(--purple)}
+.modal-bg{position:fixed;inset:0;background:#0007;display:none;align-items:center;justify-content:center;z-index:50}.modal-bg.show{display:flex}.modal{background:#fff;border-radius:12px;width:min(720px,94vw);max-height:90vh;display:flex;flex-direction:column;box-shadow:0 20px 60px #0004}.modal-h{display:flex;justify-content:space-between;align-items:center;padding:16px 20px;border-bottom:1px solid var(--line)}.modal-h h3{margin:0}.modal-b{padding:18px 20px;overflow:auto}.modal-f{padding:14px 20px;border-top:1px solid var(--line);display:flex;justify-content:flex-end;gap:8px}.fld{margin-bottom:13px}.fld label{display:block;font-size:11px;font-weight:700;color:#626a76;margin-bottom:4px}.fld input,.fld textarea{width:100%;padding:9px 11px;border:1px solid #d5d8de;border-radius:8px}.fld textarea{min-height:70px;resize:vertical}
+@media(max-width:900px){.cards{grid-template-columns:repeat(2,1fr)}.grid2,.grid3{grid-template-columns:1fr}.sidebar{width:210px}.main{margin-left:210px;width:calc(100% - 210px)}}
+
+/* ===== Architect theme: ink, paper, brass ===== */
+:root{--ink:#0e1a2b;--ink2:#16263d;--purple:#16294a;--deep:#0e1a2b;--teal:#1f6f78;--brass:#b08a4a;--bg:#f2f0ea;--paper:#fffdf8;--text:#1b2330;--muted:#6b7280;--line:#dcd8cc;--green:#2c7a58;--red:#b2433b;--amber:#a67c2e;--serif:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;--mono:"Cascadia Mono",Consolas,"SF Mono",monospace;--r:6px;--sh1:0 1px 0 rgba(14,26,43,.04);--sh2:0 8px 24px rgba(14,26,43,.10)}
+body{background-color:var(--bg);background-image:linear-gradient(rgba(14,26,43,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(14,26,43,.035) 1px,transparent 1px);background-size:32px 32px;font-family:"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;color:var(--text);letter-spacing:0;-webkit-font-smoothing:antialiased}
+::-webkit-scrollbar{width:10px;height:10px}::-webkit-scrollbar-thumb{background:#c9c4b4;border-radius:0}
+.sidebar{background:var(--ink);padding:26px 16px;box-shadow:none;border-right:1px solid #000}
+.brand{display:flex;align-items:center;gap:12px;font-family:var(--serif);font-size:20px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;padding:2px 8px 16px;border-bottom:1px solid rgba(176,138,74,.45)}
+.brand i{color:var(--brass)}
+.brand .logo{width:32px;height:32px;border:1.5px solid var(--brass);border-radius:2px;display:grid;place-items:center;background:transparent;box-shadow:none}
+.brand .logo svg{width:18px;height:18px;stroke:var(--brass);fill:none;stroke-width:1.6;stroke-linecap:square;stroke-linejoin:miter}
+.entity{font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:#8d98aa;padding:14px 10px 20px;line-height:1.7}.entity b{color:#e8e2d3;font-weight:600}
+.nav{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:2px;margin:1px 0;color:#aab4c4;font-size:13px;font-weight:500;letter-spacing:.01em;transition:background .15s,color .15s;position:relative;border-left:3px solid transparent}
+.nav .ico{display:grid;place-items:center;width:20px;height:20px;background:none;border-radius:0}
+.nav .ico svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:square;stroke-linejoin:miter}
+.nav:hover{background:rgba(255,255,255,.05);color:#fff;transform:none}
+.nav.active{background:rgba(176,138,74,.14);color:#fff;border-left-color:var(--brass);box-shadow:none}
+.nav.active:before{display:none}.nav.active .ico{background:none;box-shadow:none;color:var(--brass)}
+.nav-section{font-size:9.5px;font-weight:700;color:#6f7b8e;letter-spacing:.2em;margin:26px 12px 8px;border-top:1px solid rgba(255,255,255,.08);padding-top:16px}
+.process-mini{padding:6px 12px;border-left:1px solid rgba(255,255,255,.12);margin:0 0 0 14px;color:#8d98aa;font-size:12px}.process-mini:hover{border-left-color:var(--brass);color:#fff;padding-left:12px}
+.main{padding:0 40px 48px}
+.top{position:sticky;top:0;z-index:20;margin:0 -40px 28px;padding:22px 40px 18px;background:rgba(242,240,234,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--ink)}
+.title{font-family:var(--serif);font-size:28px;font-weight:700;letter-spacing:-.01em;color:var(--ink)}
+.sub{font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin-top:6px}
+.rolebox{display:flex;align-items:center;gap:10px;background:var(--paper);border:1px solid var(--line);border-radius:2px;padding:6px 10px 6px 6px;box-shadow:none;font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.rolebox select{font-size:13px;letter-spacing:0;text-transform:none;font-weight:600;color:var(--ink);background:transparent;cursor:pointer}
+.avatar{width:28px;height:28px;border-radius:2px;background:var(--ink);color:var(--brass);display:grid;place-items:center;font-weight:700;font-size:10.5px;letter-spacing:.05em;font-family:var(--serif)}
+.page.active{animation:fadeUp .3s ease both}
+@keyframes fadeUp{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.hero{background:var(--ink);border-radius:var(--r);box-shadow:none;border-left:4px solid var(--brass)}
+.hero h2{font-family:var(--serif)}
+.card,.panel{background:var(--paper);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--sh1)}
+.panel{padding:24px}.panel h3{font-family:var(--serif);font-size:17px;font-weight:700;letter-spacing:0;color:var(--ink);padding-bottom:10px;border-bottom:1px solid var(--line);margin-bottom:16px}
+.card{transition:box-shadow .2s,border-color .2s}.card:hover{transform:none;box-shadow:var(--sh2);border-color:#c5bfae}
+.table{border-collapse:collapse}
+.table th{background:transparent;font-size:10px;text-transform:uppercase;letter-spacing:.14em;color:var(--ink);font-weight:700;border-bottom:2px solid var(--ink);padding:10px 12px;white-space:nowrap}
+.table th:first-child,.table th:last-child{border-radius:0}
+.table td{border-bottom:1px solid #e7e3d8;padding:12px;font-size:12.5px}.table tr:hover td{background:#f8f5ec}
+.btn{border-radius:2px;font-weight:600;letter-spacing:.02em;transition:background .15s,border-color .15s,color .15s;box-shadow:none}.btn:hover{transform:none;filter:none}
+.primary{background:var(--ink);color:#fff;box-shadow:none;border:1px solid var(--ink)}.primary:hover{background:var(--ink2);border-color:var(--brass)}
+.success{background:var(--green);box-shadow:none}.danger{background:var(--red);box-shadow:none}
+.secondary{background:var(--paper);border:1px solid var(--line);color:var(--ink);box-shadow:none}.secondary:hover{border-color:var(--ink);background:#fff}
+.pill{border-radius:2px;letter-spacing:.08em;text-transform:uppercase;font-size:9.5px;padding:4px 9px;font-weight:700}
+.pill.pass{background:#e4f0e9;color:#1f5c42}.pill.fail{background:#f6e3e0;color:#8e342d}.pill.pending{background:#f3ead4;color:#7d5c1c}.pill.info{background:#e3e9f0;color:#2b4668}
+.tag{background:transparent;border:1px solid var(--ink);color:var(--ink);border-radius:2px;padding:3px 8px;font-size:9.5px;letter-spacing:.1em;text-transform:uppercase;font-weight:700}
+.tag.key{background:#f6e3e0;border-color:#8e342d;color:#8e342d}.tag.active{background:#e4f0e9;border-color:#1f5c42;color:#1f5c42}
+input,select,textarea{border-radius:2px}
+input:focus,select:focus,textarea:focus{outline:0;border-color:var(--ink)!important;box-shadow:0 0 0 3px rgba(176,138,74,.28)}
+.ctl-bar input,.ctl-bar select,.fld input,.fld textarea{border-radius:2px;background:var(--paper)}
+.ctl-bar input{min-width:280px}
+.fld label,.muted{letter-spacing:.02em}
+.fld label{text-transform:uppercase;font-size:10px;letter-spacing:.12em;color:var(--ink)}
+.modal-bg{backdrop-filter:blur(3px);background:rgba(14,26,43,.55)}
+.modal{border-radius:4px;background:var(--paper);border-top:4px solid var(--brass);animation:pop .2s ease both}
+.modal-h{border-bottom:1px solid var(--line)}.modal-h h3{font-family:var(--serif)}
+@keyframes pop{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.toast{border-radius:2px;background:var(--ink);border-left:4px solid var(--brass);animation:slideIn .25s ease}
+@keyframes slideIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+.empty{padding:36px;border:1px dashed #c9c4b4;border-radius:var(--r);background:transparent}
+.infoBox,.small{border-radius:var(--r);background:#faf8f1;border:1px solid var(--line)}
+.result{border-radius:var(--r)}.exception{border-radius:2px}
+.pager button{border-radius:2px;background:var(--paper)}.pager button.cur{background:var(--ink);border-color:var(--ink)}
+.icon{color:var(--ink)}
+/* CXO */
+.cx-head{display:flex;justify-content:space-between;align-items:flex-end;margin:0 0 20px;padding-bottom:12px;border-bottom:1px solid var(--line)}
+.cx-head h2{margin:0;font-family:var(--serif);font-size:22px;color:var(--ink)}.cx-head span{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.cx-live{display:inline-flex;align-items:center;gap:8px;font-size:10px;font-weight:700;letter-spacing:.16em;color:var(--ink);background:transparent;padding:0}
+.cx-live:before{content:"";width:8px;height:8px;border-radius:0;background:var(--brass)}
+.kpi{position:relative;display:block;background:var(--paper);border:1px solid var(--line);border-top:3px solid var(--tone);border-radius:var(--r);padding:18px 20px 16px;box-shadow:var(--sh1);transition:box-shadow .2s}
+.kpi:hover{transform:none;box-shadow:var(--sh2)}
+.kpi:after{display:none}
+.kpi-ico{position:absolute;right:16px;top:16px;width:auto;height:auto;background:none;box-shadow:none;display:block}
+.kpi-ico svg{width:22px;height:22px;fill:none;stroke:var(--tone);stroke-width:1.4;stroke-linecap:square;stroke-linejoin:miter;opacity:.9}
+.kpi .label{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.16em;color:var(--muted)}
+.kpi .value{font-family:var(--serif);font-size:40px;font-weight:700;letter-spacing:-.02em;margin-top:8px;color:var(--ink);line-height:1}
+.kpi .value small{font-family:"Segoe UI",sans-serif;font-size:13px;font-weight:700;color:var(--tone);margin-left:10px;letter-spacing:.02em}
+.donut-arc{animation:draw .9s cubic-bezier(.2,.8,.2,1) both}
+@keyframes draw{from{stroke-dasharray:0 999}}
+.bar-fill{transform-origin:left;animation:grow .8s cubic-bezier(.2,.8,.2,1) both;background:var(--ink)!important;border-radius:0!important}
+@keyframes grow{from{transform:scaleX(0)}}
+.legend-row{display:flex;align-items:center;gap:12px;padding:11px 14px;border:0;border-bottom:1px solid var(--line);border-radius:0;margin:0;font-size:13px;background:transparent;min-width:230px}
+.legend-row i{width:10px;height:10px;border-radius:0}.legend-row b{margin-right:auto;font-weight:600}
+.legend-row em{font-style:normal;color:var(--muted);font-size:12px;font-family:var(--mono)}
+</style>
+</head>
+<body>
+<div class="shell">
+<aside class="sidebar">
+<div class="brand"><span class="logo"><svg viewBox="0 0 24 24"><path d="M4 20V4h16"/><path d="M4 20h16V8"/><path d="M9 15V9h6"/></svg></span><span><i>IFC</i></span></div>
+<div class="entity">Internal Financial Controls<br><b>Entity: ADL</b></div>
+<div id="roleNav"></div>
+<div id="procNav"><div class="nav-section">Processes</div><div id="procList"></div></div>
+</aside>
+<main class="main">
+<div class="top">
+<div><div class="title" id="pageTitle">IFC Dashboard</div><div class="sub">ADL · Internal Financial Controls</div></div>
+<div class="rolebox"><span class="avatar" id="roleAvatar">CO</span>Demo login
+<select id="role">
+<option>Control Owner</option><option>Control Approver</option><option>Control Manager</option><option>CXO</option><option>Admin</option>
+</select></div>
+</div>
+
+<section id="home" class="page active"></section>
+<section id="controls" class="page"></section>
+<section id="execute" class="page"></section>
+<section id="approver" class="page"></section>
+<section id="manager" class="page"></section>
+<section id="cxo" class="page"></section>
+<section id="history" class="page"></section>
+<section id="admin-processes" class="page"></section>
+<section id="admin-rcm" class="page"></section>
+<section id="admin-controls" class="page"></section>
+</main></div>
+<div id="modalBg" class="modal-bg"><div class="modal"><div class="modal-h"><h3 id="modalTitle"></h3><button class="icon" onclick="closeModal()">✕</button></div><div class="modal-b" id="modalBody"></div><div class="modal-f"><button class="btn secondary" onclick="closeModal()">Cancel</button><button class="btn primary" onclick="saveManage()">Save</button></div></div></div>
+<div id="flowBg" class="modal-bg"><div class="modal" style="width:min(980px,96vw)"><div class="modal-h"><h3 id="flowTitle"></h3><button class="icon" onclick="closeFlow()">✕</button></div><div class="modal-b" id="flowBody"></div><div class="modal-f"><button class="btn secondary" onclick="closeFlow()">Close</button><button class="btn primary" id="flowRun" onclick="runFlow()">Run Flow</button></div></div></div>
+<div id="toast" class="toast"></div>
+<script src="assets/xlsx.full.min.js"></script>
+<script src="assets/pdf.min.js"></script>
+<script>
+// Shared state: when served by server.js, state lives on the server so every laptop sees the same data.
+(function(){try{if(!/^https?:/.test(location.protocol))return;let x=new XMLHttpRequest();x.open("GET","/api/state",false);x.send();if(x.status===200){let st=JSON.parse(x.responseText);Object.keys(st).forEach(k=>{if(k.startsWith("aglius_"))localStorage.setItem(k,st[k])})}}catch(e){}})();
+let _pushT=null;
+function pushState(){if(!/^https?:/.test(location.protocol))return;clearTimeout(_pushT);_pushT=setTimeout(()=>{try{let st={};for(let i=0;i<localStorage.length;i++){let k=localStorage.key(i);if(k.startsWith("aglius_")&&k!=="aglius_llm_endpoint")st[k]=localStorage.getItem(k)}fetch("/api/state",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(st)})}catch(e){}},300)}
+window.AI_ENABLED=false;
+try{if(/^https?:/.test(location.protocol))fetch("/api/health").then(r=>r.json()).then(j=>{window.AI_ENABLED=!!j.ai;window.AI_MODEL=j.model}).catch(()=>{})}catch(e){}
+const initialControls=[];
+// one-time cleanup of the old built-in demo controls
+try{if(localStorage.getItem("aglius_data_v")!=="4"){["aglius_controls","aglius_events","aglius_processes","aglius_rcm_files"].forEach(k=>localStorage.removeItem(k));localStorage.setItem("aglius_data_v","4")}}catch(e){}
+const initialEvents=[];
+function load(){let c=localStorage.getItem("aglius_controls");return c?JSON.parse(c):initialControls.map(x=>({...x}));}
+let controls=load(), events=JSON.parse(localStorage.getItem("aglius_events")||"[]");
+const defaultProcs=[];
+function getProcObjs(){let v=null;try{v=JSON.parse(localStorage.getItem("aglius_processes"))}catch(e){}if(!Array.isArray(v))return defaultProcs.map(n=>({name:n,description:""}));return v.map(x=>typeof x==="string"?{name:x,description:""}:x)}
+function getProcs(){return getProcObjs().map(p=>p.name)}
+function setProcs(p){localStorage.setItem("aglius_processes",JSON.stringify(p));pushState()}
+function getRcmFiles(){try{return JSON.parse(localStorage.getItem("aglius_rcm_files"))||[]}catch(e){return[]}}
+function setRcmFiles(f){localStorage.setItem("aglius_rcm_files",JSON.stringify(f));pushState()}
+function esc(t){return String(t==null?"":t).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function save(){localStorage.setItem("aglius_controls",JSON.stringify(controls));localStorage.setItem("aglius_events",JSON.stringify(events));pushState()}
+function toast(t){let e=document.getElementById("toast");e.textContent=t;e.style.display="block";setTimeout(()=>e.style.display="none",2400)}
+function status(s){let cls=s==="Passed"?"pass":s==="Pending Approval"?"pending":s==="Failed"?"fail":"info";return `<span class="pill ${cls}">${s}</span>`}
+function kpi(label,val,cls=""){return `<div class="card"><div class="label">${label}</div><div class="value ${cls}">${val}</div></div>`}
+const adminNav=[["admin-processes","Process Management"],["admin-rcm","RCM Upload"],["admin-controls","Controls"]];
+const titles={home:"IFC Dashboard",controls:"Control Library",execute:"Execute Control",approver:"Approver Queue",manager:"Control Manager Dashboard",cxo:"CXO Executive Dashboard",history:"Audit Trail","admin-processes":"Admin · Process Management","admin-rcm":"Admin · RCM Upload","admin-controls":"Admin · Controls"};
+function inAdmin(){return document.getElementById("role").value==="Admin"}
+function syncRole(){let r=document.getElementById("role");if(location.hash.startsWith("#/admin")&&r.value!=="Admin")r.value="Admin";else if(!location.hash.startsWith("#/admin")&&r.value==="Admin"&&curPage())r.value="Control Owner"}
+function curPage(){let h=location.hash.replace(/^#\//,"");return h&&document.getElementById(h)?h:null}
+function renderRoleNav(){
+ const r=document.getElementById("role").value, page=curPage();
+ let html;
+ if(inAdmin()){
+  html=`<div class="nav-section">Admin</div>`+adminNav.map(x=>`<div class="nav ${x[0]===page?"active":""}" data-route="${x[0]}">${x[1]}</div>`).join("");
+ } else {
+  const nav={
+   "Control Owner":[["home","Dashboard"],["controls","Control Library"],["history","Audit Trail"]],
+   "Control Approver":[["home","Dashboard"],["approver","Approver Queue"]],
+   "Control Manager":[["home","Dashboard"],["cxo","CXO Level View"]],
+   "CXO":[["cxo","CXO Dashboard"],["manager","Manager Dashboard"]]
+  }[r];
+  html=nav.map(x=>`<div class="nav ${x[0]===page?"active":""}" data-route="${x[0]}">${x[1]}</div>`).join("");
+ }
+ const IC=d=>`<span class="ico"><svg viewBox="0 0 24 24">${d}</svg></span>`;
+ const ICONS={home:'<path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/>',controls:'<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/>',history:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',approver:'<circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/>',manager:'<path d="M5 20V10M12 20V4M19 20v-7"/>',cxo:'<path d="M12 3v9h9"/><path d="M20.5 15A9 9 0 1111 3.5"/>',"admin-processes":'<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>',"admin-rcm":'<path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 20h16"/>',"admin-controls":'<path d="M4 6h16M4 12h16M4 18h10"/>'};
+ html=html.replace(/<div class="nav ?(active)?" data-route="([^"]+)">/g,(m,a,r)=>m+IC(ICONS[r]||ICONS.home));
+ document.getElementById("roleNav").innerHTML=html;
+ document.getElementById("roleAvatar").textContent=r.split(" ").map(w=>w[0]).join("").slice(0,2).toUpperCase();
+ document.querySelectorAll("#roleNav .nav").forEach(n=>n.onclick=()=>go(n.dataset.route));
+ document.getElementById("procNav").style.display=inAdmin()?"none":"";
+}
+function go(page){
+ if(page==="execute"){showPage(page);return}
+ if(location.hash!=="#/"+page){location.hash="#/"+page;return}
+ showPage(page);
+}
+function showPage(page){
+ document.querySelectorAll(".page").forEach(x=>x.classList.remove("active"));
+ document.getElementById(page).classList.add("active");
+ document.getElementById("pageTitle").textContent=titles[page]||"";
+ renderRoleNav();
+}
+window.addEventListener("hashchange",()=>{syncRole();showPage(curPage()||(inAdmin()?"admin-processes":"home"))});
+document.getElementById("role").onchange=e=>{let r=e.target.value;renderRoleNav();if(r==="Admin")go("admin-processes");else if(r==="Control Approver")go("approver");else if(r==="CXO")go("cxo");else go("home")};
+function addEvent(id,event){events.push({id,event,time:new Date().toLocaleString()});save()}
+function counts(){return{total:controls.length,passed:controls.filter(x=>x.status==="Passed").length,exc:controls.reduce((a,x)=>a+x.exceptions,0),queue:controls.filter(x=>x.status==="Pending Approval").length,executed:controls.filter(x=>x.status!=="Pending").length}}
+function renderHome(){
+ let c=counts();
+ let procs=getProcs();
+ let executedRate=c.total?Math.round(c.executed/c.total*100):0, passRate=c.executed?Math.round(c.passed/c.executed*100):0;
+ document.getElementById("home").innerHTML=`
+ <div class="hero"><h2>IFC Control Environment — ADL</h2><p>ADL · live control health, process coverage, exception status and evidence execution overview.</p></div>
+ <div class="cards">${kpi("Total Controls",c.total,"teal")}${kpi("Executed",c.executed)}${kpi("Pass Rate",passRate+"%","green")}${kpi("Open Exceptions",c.exc,"red")}</div>
+ <div class="panel"><div class="toolbar"><div><h3>Process-wise Control Coverage</h3><span class="muted">All ADL processes are visible here. Detailed execution is currently enabled for Inventory and Accounts Payable.</span></div></div><div class="grid3" style="margin-top:14px">${procs.map(p=>{let a=controls.filter(x=>x.process===p), ex=a.reduce((s,x)=>s+x.exceptions,0), pass=a.filter(x=>x.status==="Passed").length; return `<div class="process-card"><b>${p}</b><div class="num">${a.length}</div><span class="muted">Controls · ${pass} passed · ${ex} exceptions</span><div class="mini-bar"><span style="width:${a.length?Math.round(pass/a.length*100):0}%"></span></div></div>`}).join("")}</div></div>
+ <div class="grid2"><div class="panel"><h3>Control Execution Overview</h3><div class="metric-row"><div class="small"><span class="muted">Coverage</span><b>${executedRate}%</b></div><div class="small"><span class="muted">Passed</span><b>${c.passed}</b></div><div class="small"><span class="muted">Approval Queue</span><b>${c.queue}</b></div><div class="small"><span class="muted">Exception Rate</span><b>${c.executed?Math.round(c.exc/c.executed*100):0}%</b></div></div><br><div class="infoBox"><b>Execution status</b><br>Controls with zero exceptions automatically remain outside the Approver Queue. Controls with exceptions are routed for review.</div></div>
+ <div class="panel"><h3>Management Attention</h3>${controls.filter(x=>x.exceptions).map(x=>`<div class="exception"><b>${x.id} · ${x.process}</b><br>${x.exceptions} exception(s) · ${x.status}</div>`).join("")||'<div class="empty">No open exceptions.</div>'}</div></div>
+ <div class="panel"><h3>Recent Control Activity</h3>${events.length?`<table class="table"><tr><th>Control</th><th>Event</th><th>Time</th></tr>${events.slice(-8).reverse().map(e=>`<tr><td><b>${e.id}</b></td><td>${e.event}</td><td>${e.time}</td></tr>`).join("")}</table>`:`<div class="empty">No activity yet. Execute a control from the Control Library.</div>`}</div>`
+}
+function openExec(id){go("execute");let c=controls.find(x=>x.id===id);document.getElementById("execute").innerHTML=`<div class="panel"><button class="btn secondary" onclick="go('controls')">← Back</button><h3 style="margin-top:15px">${c.id} · ${c.process}</h3><div class="grid3"><div class="small"><span class="muted">Risk</span><b>${c.risk}</b></div><div class="small"><span class="muted">Evidence Required</span><b>${c.evidence}</b></div><div class="small"><span class="muted">Reconciliation</span><b>${c.type}</b></div></div><br><div class="drop">Select / upload sample and evidence files<br><span class="muted">The POC supplies realistic dummy files for the demonstration.</span></div><div class="file">📄 Source / Sample: <b>${c.process==="Inventory"?"Inventory_System_Sample.xlsx":"AP_System_Extract.xlsx"}</b></div><div class="file">📄 Evidence: <b>${c.process==="Inventory"?"Books_Inventory_Evidence.xlsx":"PO-1001.pdf · GRN-1001.pdf · INV-5001.pdf"}</b></div><button class="btn primary" onclick="reconcile('${id}')">Run AI Reconciliation</button> <button class="btn secondary export" onclick="exportResult('${id}')">Export Result CSV</button><div id="recon"></div></div>`}
+function exportResult(id){
+ let c=controls.find(x=>x.id===id); if(!c)return;
+ let rows=["Control ID,Process,Field / Rule,Source Value,Evidence Value,Match Status,Variance,Reason" ];
+ if(id==="INV-001"){
+  rows.push('INV-001,Inventory,Item ID,INV-003,INV-003,Matched,0,Item ID exists in both source and books');
+  rows.push('INV-001,Inventory,Quantity,150,142,Not Matched,8,"System quantity exceeds books quantity by 8 units"');
+  rows.push('INV-001,Inventory,Overall Control,Exception,Exception,Not Matched,8,"Control failed because a quantity variance was identified"');
+ } else if(id==="AP-001"){
+  rows.push('AP-001,Accounts Payable,Vendor,Acme Supplies,Acme Supplies,Matched,0,"Vendor agrees across the documents"');
+  rows.push('AP-001,Accounts Payable,PO Number,PO-1001,PO-1001,Matched,0,"PO number is traceable through the evidence set"');
+  rows.push('AP-001,Accounts Payable,Quantity,100,108,Not Matched,8,"Invoice quantity exceeds GRN quantity by 8 units"');
+  rows.push('AP-001,Accounts Payable,Amount,5000000,5400000,Not Matched,400000,"Invoice amount exceeds PO amount by ₹4,00,000"');
+  rows.push('AP-001,Accounts Payable,Overall Control,Exception,Exception,Not Matched,2,"Control failed because quantity and amount mismatches were identified"');
+ } else {
+  rows.push(`${c.id},${c.process},Overall Control,${c.status},${c.status},${c.status==="Passed"?"Matched":"Not Matched"},${c.exceptions},"${c.status==="Passed"?"All configured reconciliation checks passed":"Exception(s) require review"}"`);
+ }
+ let blob=new Blob([rows.join("\n")],{type:"text/csv;charset=utf-8;"}); let a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=`${id}_reconciliation_result.csv`; a.click(); URL.revokeObjectURL(a.href); toast("Reconciliation result CSV exported");
+}
+function reconcile(id){let c=controls.find(x=>x.id===id);let fail=id==="INV-001"||id==="AP-001";c.exceptions=fail?(id==="INV-001"?1:2):0;c.status=fail?"Pending Approval":"Passed";addEvent(id,fail?"AI reconciliation identified exception(s) and routed control to Approver":"AI reconciliation completed — 0 exceptions; control passed");document.getElementById("recon").innerHTML=fail?`<div class="result bad"><h4>⚠ ${c.exceptions} exception(s) detected</h4><div class="exception">${id==="INV-001"?"<b>INV-003 — Quantity mismatch</b><br>System quantity: 150<br>Books quantity: 142<br>Variance: 8 units.":"<b>AP-001 — 3-way/4-way mismatch</b><br>Invoice quantity: 108 vs GRN quantity: 100.<br>Invoice amount: ₹54,00,000 vs PO amount: ₹50,00,000."}</div><p class="muted">The control is now available in the Control Approver queue.</p></div>`:`<div class="result ok"><h4>✓ Control Passed — 0 Exceptions</h4><p>Reconciliation completed successfully. No discrepancy was identified.</p><p class="muted">No Approver action is required. Manager and CXO views have been updated.</p></div>`;renderAll()}
+function renderManager(){let c=counts(), procs=getProcs();document.getElementById("manager").innerHTML=`<div class="cards">${kpi("Total Controls",c.total,"teal")}${kpi("Executed",c.executed)}${kpi("Passed",c.passed,"green")}${kpi("Open Exceptions",c.exc,"red")}</div><div class="grid2"><div class="panel"><h3>Process Performance</h3><table class="table"><tr><th>Process</th><th>Controls</th><th>Passed</th><th>Exceptions</th><th>Status</th></tr>${procs.map(p=>{let a=controls.filter(x=>x.process===p);return `<tr><td>${p}</td><td>${a.length}</td><td>${a.filter(x=>x.status==="Passed").length}</td><td>${a.reduce((s,x)=>s+x.exceptions,0)}</td><td>${a.length?(a.every(x=>x.status==="Passed")?status("Passed"):status("Review Required")):"—"}</td></tr>`}).join("")}</table></div><div class="panel"><h3>Management Attention</h3>${controls.filter(x=>x.status==="Pending Approval").map(x=>`<div class="file"><b>${x.id}</b><br><span class="muted">${x.process} · ${x.exceptions} exception(s)</span></div>`).join("")||'<div class="empty">No open items requiring attention.</div>'}</div></div>`}
+function pctOf(n,t){return t?Math.round(n/t*100):0}
+function renderCxo(){
+ // Passed = approved or run with 0 exceptions. Failed = run but not 100% passed. Not Started = never run.
+ const runClean=c=>{let r=c.lastRun;if(!r)return false;if(r.mode==="llm"){let o=(r.ai&&r.ai.overall_result)||"";return !r.exceptions&&!/FAIL/i.test(o)&&(r.total>0||/PASS/i.test(o))}return r.exceptions===0&&r.total>0};
+ const cstate=c=>c.status==="Passed"||(c.status!=="Failed"&&runClean(c))?"Passed":c.lastRun||c.status==="Failed"?"Failed":"Not Started";
+ let total=controls.length,passed=controls.filter(c=>cstate(c)==="Passed").length,failed=controls.filter(c=>cstate(c)==="Failed").length,
+  notStarted=total-passed-failed,inReview=0;
+ let procs=getProcs();controls.forEach(c=>{if(c.process&&!procs.includes(c.process))procs.push(c.process)});
+ let ents=new Set();controls.forEach(c=>{let r=rawOf(c);Object.keys(r).forEach(k=>{if(/entity/i.test(k)&&String(r[k]).trim())ents.add(String(r[k]).trim())})});
+ let entities=ents.size||1,passRate=pctOf(passed,total);
+ const KI={"Total Controls":['#16294a','<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/>'],"Passed":['#2c7a58','<circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/>'],"Failed":['#b2433b','<circle cx="12" cy="12" r="9"/><path d="M9 9l6 6M15 9l-6 6"/>'],"Total Processes":['#1f6f78','<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>'],"Total Entities":['#a67c2e','<path d="M4 21V5l8-2v18"/><path d="M12 9h8v12"/><path d="M8 9v.01M8 13v.01M8 17v.01"/>'],"Pass Rate":['#b08a4a','<path d="M4 17a8 8 0 1116 0"/><path d="M12 17l4-5"/>']};
+ const card=(l,v,cls,sub)=>`<div class="kpi" style="--tone:${KI[l][0]}"><div class="kpi-ico"><svg viewBox="0 0 24 24">${KI[l][1]}</svg></div><div><div class="label">${l}</div><div class="value">${v}${sub?`<small>${sub}</small>`:""}</div></div></div>`;
+ let segs=[["Passed",passed,"#2c7a58"],["Failed",failed,"#b2433b"],["Not Started",notStarted,"#cdc8b8"]];
+ if(inReview>0)segs.push(["In Review",inReview,"#b77a12"]);
+ const R=70,C=2*Math.PI*R;let off=0;
+ let arcs=total?segs.filter(x=>x[1]>0).map(x=>{let len=x[1]/total*C,a=`<circle class="donut-arc" r="${R}" cx="100" cy="100" fill="none" stroke="${x[2]}" stroke-width="22" stroke-linecap="butt" stroke-dasharray="${len} ${C-len}" stroke-dashoffset="${-off}"></circle>`;off+=len;return a}).join(""):`<circle r="${R}" cx="100" cy="100" fill="none" stroke="#e3dfd2" stroke-width="22"></circle>`;
+ let donut=`<div style="display:flex;align-items:center;gap:28px;flex-wrap:wrap"><svg viewBox="0 0 200 200" width="210" height="210" role="img" aria-label="Control status donut chart"><g transform="rotate(-90 100 100)">${arcs}</g><text x="100" y="98" text-anchor="middle" font-size="32" font-weight="700" font-family="Iowan Old Style,Palatino Linotype,Georgia,serif" fill="#0e1a2b">${total?passRate+"%":"—"}</text><text x="100" y="118" text-anchor="middle" font-size="11" fill="#69717d">${total?"pass rate":"no controls"}</text></svg><div>${segs.map(x=>`<div class="legend-row"><i style="background:${x[2]}"></i><b>${x[0]}</b>${x[1]} <em>${pctOf(x[1],total)}%</em></div>`).join("")}</div></div>`;
+ let counts=procs.map(p=>[p,controls.filter(c=>c.process===p).length]),max=Math.max(1,...counts.map(x=>x[1]));
+ let bars=counts.length?counts.map(x=>`<div style="display:grid;grid-template-columns:130px 1fr 34px;align-items:center;gap:10px;margin:10px 0;font-size:12px"><div style="text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(x[0])}">${esc(x[0])}</div><div style="background:#e9e5d9;border-radius:0;height:22px"><div class="bar-fill" title="${esc(x[0])}: ${x[1]} control(s)" style="width:${x[1]/max*100}%;min-width:${x[1]?6:0}px;height:100%;border-radius:6px"></div></div><b>${x[1]}</b></div>`).join(""):'<div class="empty">No processes yet. Create them in Admin → Process Management.</div>';
+ document.getElementById("cxo").innerHTML=`<div class="cx-head"><div><h2>Executive Overview</h2><span>Control environment health across ${procs.length} process(es) · ${new Date().toLocaleDateString(undefined,{day:"numeric",month:"long",year:"numeric"})}</span></div><span class="cx-live">LIVE DATA</span></div><div class="cards" style="grid-template-columns:repeat(3,1fr)">${card("Total Controls",total,"teal")}${card("Passed",passed,"green",pctOf(passed,total)+"%")}${card("Failed",failed,"red",pctOf(failed,total)+"%")}${card("Total Processes",procs.length,"teal")}${card("Total Entities",entities,"teal")}${card("Pass Rate",passRate+"%","green")}</div>
+ <div class="grid2" style="grid-template-columns:1fr 1fr"><div class="panel"><h3>Control Status</h3><div class="muted" style="margin:-8px 0 14px">Passed vs failed vs not started</div>${donut}</div><div class="panel"><h3>Controls by Process</h3><div class="muted" style="margin:-8px 0 14px">Number of controls per process</div>${bars}</div></div>`}
+function renderHistory(){document.getElementById("history").innerHTML=`<div class="panel"><h3>Control Audit Trail</h3><div class="timeline">${events.length?events.slice().reverse().map(e=>`<div class="event"><b>${e.id}</b> — ${e.event}<div class="t">${e.time}</div></div>`).join(""):`<div class="empty">No events yet.</div>`}</div></div>`}
+function renderAdminProcesses(){
+ let ps=getProcObjs(),files=getRcmFiles();
+ const inp="padding:9px;border:1px solid #d5d8de;border-radius:7px;width:100%";
+ document.getElementById("admin-processes").innerHTML=`<div class="panel"><h3>Create New Process</h3><div class="grid2" style="grid-template-columns:1fr 2fr"><div><label class="muted">Process name *</label><input id="newProcName" style="${inp}" placeholder="e.g. Treasury"></div><div><label class="muted">Description</label><input id="newProcDesc" style="${inp}" placeholder="What this process covers"></div></div><br><button class="btn primary" onclick="addProcess()">Create Process</button></div>
+ <div class="panel"><h3>Processes</h3><table class="table"><tr><th>Process</th><th>Description</th><th>Linked RCM</th><th>Controls</th><th></th></tr>${ps.map((p,i)=>`<tr><td><b>${esc(p.name)}</b></td><td>${esc(p.description)||'<span class="muted">—</span>'}</td><td>${files.filter(f=>f.process===p.name).map(f=>esc(f.fileName)).join("<br>")||'<span class="muted">None</span>'}</td><td>${controls.filter(c=>c.process===p.name).length}</td><td><button class="btn danger" onclick="removeProcess(${i})">Remove</button></td></tr>`).join("")||'<tr><td colspan="5" class="empty">No processes yet. Create one above.</td></tr>'}</table></div>`}
+function addProcess(){let n=document.getElementById("newProcName").value.trim(),d=document.getElementById("newProcDesc").value.trim();if(!n)return toast("Process name is required");let ps=getProcObjs();if(ps.some(p=>p.name.toLowerCase()===n.toLowerCase()))return toast("Process already exists");ps.push({name:n,description:d});setProcs(ps);renderAll();toast("Process created")}
+function removeProcess(i){let ps=getProcObjs(),p=ps[i];if(controls.some(c=>c.process===p.name)&&!confirm(p.name+" has controls. Remove the process anyway?"))return;ps.splice(i,1);setProcs(ps);renderAll();toast("Process removed")}
+let rcmPending=null;
+function parseCSV(t){let rows=[],r=[],f="",q=false;for(let i=0;i<t.length;i++){let c=t[i];if(q){if(c==='"'){if(t[i+1]==='"'){f+='"';i++}else q=false}else f+=c}else if(c==='"')q=true;else if(c===","){r.push(f);f=""}else if(c==="\n"||c==="\r"){if(c==="\r"&&t[i+1]==="\n")i++;r.push(f);f="";rows.push(r);r=[]}else f+=c}if(f!==""||r.length){r.push(f);rows.push(r)}return rows.filter(x=>x.some(y=>y.trim()))}
+function renderAdminRcm(){
+ let files=getRcmFiles(),ps=getProcs(),pend=rcmPending;
+ let link=pend?`<div class="result ok"><h4>${esc(pend.fileName)} — ${pend.rows.length} control(s) found</h4><p>Which process should this RCM be linked to?</p>${ps.length?`<div class="toolbar"><select id="rcmProc" style="padding:9px;border:1px solid #d5d8de;border-radius:7px;min-width:240px"><option value="">Select a process…</option>${ps.map(p=>`<option>${esc(p)}</option>`).join("")}</select><button class="btn primary" onclick="confirmRcm()">Link &amp; Import</button><button class="btn secondary" onclick="cancelRcm()">Cancel</button></div>`:`<div class="exception">No processes exist yet. <a href="#/admin-processes">Create a process</a> first, then upload again.</div><button class="btn secondary" onclick="cancelRcm()">Cancel</button>`}</div>`:"";
+ document.getElementById("admin-rcm").innerHTML=`<div class="panel"><h3>RCM Upload</h3><p class="muted">Upload an RCM CSV (see data/RCM_ADL.csv for the format). You'll then be asked which process it belongs to.</p><input type="file" id="rcmFile">${link}</div>
+ <div class="panel"><h3>Uploaded RCM Files</h3>${files.length?`<table class="table"><tr><th>File</th><th>Linked Process</th><th>Controls</th><th>Uploaded</th></tr>${files.slice().reverse().map(f=>`<tr><td><b>${esc(f.fileName)}</b></td><td>${esc(f.process)}</td><td>${f.count}</td><td>${esc(f.uploadedAt)}</td></tr>`).join("")}</table>`:'<div class="empty">No RCM files uploaded yet.</div>'}</div>`;
+ document.getElementById("rcmFile").onchange=e=>{let f=e.target.files[0];if(!f)return;readRcmRows(f).then(rows=>{
+  while(rows.length>1&&rows[0].filter(x=>String(x).trim()).length<2)rows.shift();
+  let H=(rows.shift()||[]).map((x,i)=>String(x).trim()||"Column "+(i+1)),h=H.map(x=>x.toLowerCase().replace(/[^a-z0-9]/g,""));
+  let col=(names,fallback)=>{for(const n of names){let i=h.indexOf(n);if(i>=0)return i}return fallback};
+  let iId=col(["controlid","id","controlno","controlnumber","controlref","controlcode"],0),
+   iRisk=col(["risk","riskdescription"],-1),
+   iDesc=col(["controldescription","description","controlactivity","control"],-1),
+   iEv=col(["evidencerequired","evidence"],-1),
+   iType=col(["reconciliationmethod","method","controltype"],-1),
+   iOwner=col(["processowner","owner","controlowner"],-1),
+   iSys=col(["itsystem","system","application"],-1),
+   iCls=col(["classification","keynonkey","keycontrol","controlclassification"],-1),
+   iFreq=col(["frequency","controlfrequency"],-1),
+   iCst=col(["status","controlstatus"],-1),
+   iWf=col(["workflows","workflow","workflowcount"],-1);
+  let g=(r,i)=>i<0?"":String(r[i]==null?"":r[i]).trim();
+  let list=rows.map(r=>({id:g(r,iId),risk:g(r,iRisk),desc:g(r,iDesc),evidence:g(r,iEv),type:g(r,iType),owner:g(r,iOwner),system:g(r,iSys),cls:g(r,iCls),freq:g(r,iFreq),cstatus:g(r,iCst),wf:g(r,iWf),raw:Object.fromEntries(H.map((n,i)=>[n||"Column "+(i+1),String(r[i]==null?"":r[i]).trim()]))}));
+  if(!list.length){rcmPending=null;renderAdminRcm();return toast("File has no data rows")}
+  rcmPending={fileName:f.name,rows:list};renderAdminRcm()}).catch(err=>toast("Could not read file: "+err.message))};
+}
+function readRcmRows(f){
+ return new Promise((res,rej)=>{
+  let isXls=/\.(xlsx|xlsm|xls)$/i.test(f.name),rd=new FileReader();
+  rd.onerror=()=>rej(new Error("read failed"));
+  if(isXls){
+   if(typeof XLSX==="undefined")return rej(new Error("Excel reader not loaded (assets/xlsx.full.min.js missing)"));
+   rd.onload=()=>{try{let wb=XLSX.read(rd.result,{type:"array"}),ws=wb.Sheets[wb.SheetNames[0]];res(XLSX.utils.sheet_to_json(ws,{header:1,raw:false,defval:"",blankrows:false}))}catch(e){rej(e)}};
+   rd.readAsArrayBuffer(f);
+  } else {
+   rd.onload=()=>{let t=String(rd.result).replace(/^\uFEFF/,"");if(/[\u0000-\u0008]/.test(t.slice(0,2000)))return rej(new Error("unsupported binary file; upload .csv or .xlsx"));res(parseCSV(t))};
+   rd.readAsText(f);
+  }
+ });
+}
+function cancelRcm(){rcmPending=null;renderAdminRcm()}
+function confirmRcm(){let proc=document.getElementById("rcmProc").value;if(!proc)return toast("Select a process to link");let pend=rcmPending;let seq=controls.filter(c=>c.process===proc).length;pend.rows.forEach(x=>{if(!x.id)x.id=proc.replace(/[^A-Za-z0-9]/g,"").slice(0,4).toUpperCase()+"-"+String(++seq).padStart(3,"0");let i=controls.findIndex(c=>c.id===x.id);let n={...x,process:proc,status:"Pending",exceptions:0};if(i>=0)controls[i]={...controls[i],...x,process:proc};else controls.push(n)});let files=getRcmFiles();files.push({fileName:pend.fileName,process:proc,count:pend.rows.length,uploadedAt:new Date().toLocaleString()});setRcmFiles(files);rcmPending=null;renderAll();toast(pend.rows.length+" control(s) linked to "+proc)}
+const ctlState={admin:{q:"",proc:"",page:1},owner:{q:"",proc:"",page:1}};const CTL_PAGE=10;
+const ctlHost={admin:"admin-controls",owner:"controls"};
+function rawOf(c){return c.raw||{"Control ID":c.id,"Risk":c.risk}}
+function ctlCols(){let cols=[];controls.forEach(c=>Object.keys(rawOf(c)).forEach(k=>{if(!cols.includes(k))cols.push(k)}));return cols}
+function renderAdminControls(){renderCtlView("admin")}
+function renderControls(){renderCtlView("owner")}
+function renderCtlView(k){
+ let st=ctlState[k],procs=[...new Set(controls.map(c=>c.process).filter(Boolean))].sort();
+ document.getElementById(ctlHost[k]).innerHTML=`<div class="panel"><div class="ctl-bar"><input id="${k}Q" placeholder="Search controls..." value="${esc(st.q)}"><select id="${k}Proc"><option value="">All processes</option>${procs.map(v=>`<option ${v===st.proc?"selected":""}>${esc(v)}</option>`).join("")}</select><span class="cnt" id="${k}Cnt"></span>${k==="admin"?`<button class="btn secondary" onclick="go('admin-rcm')">+ Upload RCM</button><button class="btn secondary" onclick="resetControls()">Reset</button>`:""}</div><div id="${k}Body" style="overflow-x:auto"></div></div>`;
+ document.getElementById(k+"Q").oninput=e=>{st.q=e.target.value;st.page=1;fillCtl(k)};
+ document.getElementById(k+"Proc").onchange=e=>{st.proc=e.target.value;st.page=1;fillCtl(k)};
+ fillCtl(k);
+}
+function fillCtl(k){
+ let st=ctlState[k],q=st.q.toLowerCase(),cols=ctlCols();
+ let list=controls.filter(c=>(!st.proc||c.process===st.proc)&&(!q||(Object.values(rawOf(c)).join(" ")+" "+c.process).toLowerCase().includes(q)));
+ let pages=Math.max(1,Math.ceil(list.length/CTL_PAGE));if(st.page>pages)st.page=pages;
+ let rows=list.slice((st.page-1)*CTL_PAGE,st.page*CTL_PAGE);
+ document.getElementById(k+"Cnt").textContent=list.length+" controls";
+ document.getElementById(k+"Body").innerHTML=`<table class="table"><tr><th>Linked Process</th>${cols.map(x=>`<th>${esc(x)}</th>`).join("")}<th></th></tr>${rows.map(c=>{let r=rawOf(c);return `<tr><td><span class="tag">${esc(c.process)}</span></td>${cols.map(x=>`<td>${esc(r[x])||"—"}</td>`).join("")}<td style="white-space:nowrap"><button class="icon" title="View" onclick="viewControl('${esc(c.id)}')">👁</button>${k==="admin"?`<button class="btn secondary" style="padding:4px 9px;font-size:11px" onclick="manageControl(${controls.indexOf(c)})">Manage</button>`:`<button class="btn primary" style="padding:4px 9px;font-size:11px" onclick="openFlow(${controls.indexOf(c)})">Generate Flow</button>${c.lastRun?`<button class="icon" title="Last result" onclick="openFlow(${controls.indexOf(c)},true)">📊</button>`:""}`}<button class="icon" title="Delete" onclick="deleteControl('${esc(c.id)}')">🗑</button></td></tr>`}).join("")||`<tr><td colspan="${cols.length+2}" class="empty">No controls found. Upload an RCM to add controls.</td></tr>`}</table><div class="pager"><b>${list.length} controls</b><button onclick="ctlPage('${k}',${st.page-1})">‹</button>${Array.from({length:pages},(_,i)=>`<button class="${i+1===st.page?"cur":""}" onclick="ctlPage('${k}',${i+1})">${i+1}</button>`).join("")}<button onclick="ctlPage('${k}',${st.page+1})">›</button></div>`;
+}
+function ctlPage(k,n){ctlState[k].page=Math.max(1,n);fillCtl(k)}
+function viewControl(id){let c=controls.find(x=>x.id===id);if(!c)return;alert("Linked Process: "+c.process+"\n"+Object.entries(rawOf(c)).map(x=>x[0]+": "+(x[1]||"—")).join("\n"))}
+const apvState={q:"",st:"",page:1};
+function apvPill(st){let cls=st==="Approved"?"pass":st==="Rejected"?"fail":st==="Pending Approval"?"pending":"info";return `<span class="pill ${cls}">${esc(st||"—")}</span>`}
+function runSummary(c){let r=c.lastRun;if(!r)return "—";if(r.mode==="llm")return (r.ai&&r.ai.overall_result)||"AI result";return r.exceptions?`${r.exceptions} exception(s)`:"No exceptions"}
+function approvalLogHtml(c){let l=c.approvalLog||[];return l.length?`<h3 style="margin:16px 0 8px">Approval History</h3><table class="table"><tr><th>Status</th><th>By</th><th>Comment</th><th>Time</th></tr>${l.slice().reverse().map(x=>`<tr><td>${apvPill(x.status)}</td><td>${esc(x.by)||"—"}</td><td>${esc(x.note)||"—"}</td><td>${esc(x.at)}</td></tr>`).join("")}</table>`:""}
+function renderApprover(){
+ document.getElementById("approver").innerHTML=`<div class="panel"><div class="ctl-bar"><input id="apvQ" placeholder="Search executed controls..." value="${esc(apvState.q)}"><select id="apvSt"><option value="">All approval statuses</option>${["Pending Approval","Approved","Sent Back","Query Raised","Rejected"].map(v=>`<option ${v===apvState.st?"selected":""}>${v}</option>`).join("")}</select><span class="cnt" id="apvCnt"></span></div><div id="apvBody" style="overflow-x:auto"></div></div>`;
+ document.getElementById("apvQ").oninput=e=>{apvState.q=e.target.value;apvState.page=1;fillApv()};
+ document.getElementById("apvSt").onchange=e=>{apvState.st=e.target.value;apvState.page=1;fillApv()};
+ fillApv();
+}
+function fillApv(){
+ let q=apvState.q.toLowerCase(),cols=ctlCols();
+ let list=controls.filter(c=>c.lastRun&&(!apvState.st||(c.approval&&c.approval.status)===apvState.st)&&(!q||(Object.values(rawOf(c)).join(" ")+" "+c.process).toLowerCase().includes(q)));
+ let pages=Math.max(1,Math.ceil(list.length/CTL_PAGE));if(apvState.page>pages)apvState.page=pages;
+ let rows=list.slice((apvState.page-1)*CTL_PAGE,apvState.page*CTL_PAGE);
+ document.getElementById("apvCnt").textContent=list.length+" controls";
+ document.getElementById("apvBody").innerHTML=`<table class="table"><tr><th>Linked Process</th>${cols.map(x=>`<th>${esc(x)}</th>`).join("")}<th>Run Result</th><th>Exceptions</th><th>Approval Status</th><th>Action</th></tr>${rows.map(c=>{let r=rawOf(c),i=controls.indexOf(c);return `<tr><td><span class="tag">${esc(c.process)}</span></td>${cols.map(x=>`<td>${esc(r[x])||"—"}</td>`).join("")}<td>${esc(runSummary(c))}</td><td>${c.lastRun.exceptions||0}</td><td>${apvPill(c.approval&&c.approval.status)}</td><td><select onchange="apvAction(${i},this.value,this)" style="padding:6px;border:1px solid #d5d8de;border-radius:7px"><option value="">Select action…</option><option value="view">View</option><option value="approve">Approve</option><option value="sendback">Send Back</option><option value="query">Query</option><option value="reject">Reject</option></select></td></tr>`}).join("")||`<tr><td colspan="${cols.length+5}" class="empty">No controls have been run yet. Results appear here after an owner runs Generate Flow.</td></tr>`}</table><div class="pager"><b>${list.length} controls</b><button onclick="apvPage(${apvState.page-1})">‹</button>${Array.from({length:pages},(_,i)=>`<button class="${i+1===apvState.page?"cur":""}" onclick="apvPage(${i+1})">${i+1}</button>`).join("")}<button onclick="apvPage(${apvState.page+1})">›</button></div>`;
+}
+function apvPage(n){apvState.page=Math.max(1,n);fillApv()}
+function apvAction(i,act,sel){
+ sel.value="";let c=controls[i];if(!c||!act)return;
+ if(act==="view"){openFlow(i,true);return}
+ const label={approve:"Approved",sendback:"Sent Back",query:"Query Raised",reject:"Rejected"}[act];
+ let note="";
+ if(act==="approve"){if(!confirm("Approve "+c.id+"?"))return}
+ else{let t=prompt((act==="query"?"Enter your query":"Enter the reason")+" for "+c.id+":","");if(t===null)return;note=t.trim();if(!note){toast("A comment is required");return}}
+ c.approval={status:label,note,by:document.getElementById("role").value,at:new Date().toLocaleString()};
+ (c.approvalLog=c.approvalLog||[]).push({...c.approval});
+ c.status={approve:"Passed",sendback:"Pending",query:"Pending Approval",reject:"Failed"}[act];
+ addEvent(c.id,"Approver: "+label+(note?" — "+note:""));
+ renderAll();toast(c.id+": "+label);
+}
+let flowIdx=-1;
+function closeFlow(){document.getElementById("flowBg").classList.remove("show");flowIdx=-1}
+function openFlow(i,viewOnly){
+ let c=controls[i];if(!c)return;flowIdx=i;
+ let has=!!c.testingPrompt;
+ document.getElementById("flowTitle").textContent="Generate Flow · "+c.id;
+ document.getElementById("flowRun").style.display=viewOnly?"none":"";
+ document.getElementById("flowRun").disabled=!has;
+ document.getElementById("flowBody").innerHTML=(viewOnly?"":`<div class="muted" style="margin-bottom:8px">Engine: <b>${window.AI_ENABLED?"AI agent ("+esc(window.AI_MODEL||"")+")":"Built-in matching engine (start server.js with an API key for AI)"}</b></div><div class="infoBox"><b>Testing Prompt (set in Admin)</b><br>${has?esc(c.testingPrompt):'<span class="red">No testing prompt is configured for this control. Ask an Admin to add one in Admin → Controls → Manage.</span>'}</div><br>
+ <div class="grid2" style="grid-template-columns:1fr 1fr"><div class="fld"><label>Sample Selection — 1 file (Excel / CSV)</label><input type="file" id="flowSample" accept=".xlsx,.xls,.csv"></div>
+ <div class="fld"><label>Evidence Selection — multiple files (Excel / PDF)</label><input type="file" id="flowEvidence" accept=".xlsx,.xls,.pdf" multiple></div></div>`)+`<div id="flowResult">${viewOnly&&c.lastRun?flowResultHtml(c.lastRun)+approvalLogHtml(c):""}</div>`;
+ document.getElementById("flowBg").classList.add("show");
+}
+async function readTable(f){
+ let rows=await readRcmRows(f);
+ while(rows.length>1&&rows[0].filter(x=>String(x).trim()).length<2)rows.shift();
+ let headers=(rows.shift()||[]).map((x,i)=>String(x).trim()||"Column "+(i+1));
+ return {name:f.name,type:"table",headers,rows:rows.map(r=>headers.map((_,i)=>String(r[i]==null?"":r[i]).trim()))};
+}
+async function readEvidence(f){
+ if(/\.pdf$/i.test(f.name)){
+  if(typeof pdfjsLib==="undefined")throw new Error("PDF reader not loaded (assets/pdf.min.js)");
+  pdfjsLib.GlobalWorkerOptions.workerSrc="assets/pdf.worker.min.js";
+  let doc=await pdfjsLib.getDocument({data:await f.arrayBuffer()}).promise,t="";
+  for(let n=1;n<=doc.numPages;n++){let pg=await doc.getPage(n),tc=await pg.getTextContent();t+=tc.items.map(x=>x.str).join(" ")+"\n"}
+  return {name:f.name,type:"pdf",text:t};
+ }
+ return readTable(f);
+}
+const nrm=v=>String(v==null?"":v).trim().toLowerCase();
+const nhdr=v=>nrm(v).replace(/[^a-z0-9]/g,"");
+function sameVal(a,b){let x=Number(String(a).replace(/[,₹$\s]/g,"")),y=Number(String(b).replace(/[,₹$\s]/g,""));if(String(a).trim()!==""&&String(b).trim()!==""&&isFinite(x)&&isFinite(y))return x===y;return nrm(a)===nrm(b)}
+// Built-in POC engine: matches each sample row to the evidence and compares shared columns.
+// If localStorage "aglius_llm_endpoint" is set, the prompt + data are POSTed there instead.
+async function runPrompt(c,sample,evid){
+ if(window.AI_ENABLED){
+  let r=await fetch("/api/flow",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({prompt:c.testingPrompt,control:rawOf(c),sample:{name:sample.name,headers:sample.headers,rows:sample.rows},evidence:evid.map(e=>e.type==="pdf"?{name:e.name,text:e.text}:{name:e.name,headers:e.headers,rows:e.rows})})});
+  let j={};try{j=await r.json()}catch(e){}
+  if(!r.ok)throw new Error(j.error||"AI agent returned "+r.status);
+  return {at:new Date().toLocaleString(),mode:"llm",model:window.AI_MODEL,prompt:c.testingPrompt,sampleName:sample.name,evidenceNames:evid.map(e=>e.name),ai:j,total:(j.records||[]).length,matched:0,exceptions:(j.exceptions||[]).length,rows:[]};
+ }
+ let kc=sample.headers.findIndex(h=>/(^|[^a-z])(id|no|number|ref|invoice|item|po|grn|code)([^a-z]|$)/i.test(h));if(kc<0)kc=0;
+ let idx=new Map();
+ evid.filter(e=>e.type==="table").forEach(e=>e.rows.forEach(r=>r.forEach(v=>{let k=nrm(v);if(k.length<2)return;if(!idx.has(k))idx.set(k,[]);idx.get(k).push({file:e.name,headers:e.headers,row:r})})));
+ let pdfs=evid.filter(e=>e.type==="pdf").map(e=>({name:e.name,text:e.text.toLowerCase()}));
+ let out=[];
+ sample.rows.forEach((r,n)=>{
+  let key=nrm(r[kc]);if(!key)return;
+  let files=new Set(),diffs=[];
+  (idx.get(key)||[]).forEach(h=>{files.add(h.file);sample.headers.forEach((sh,ci)=>{if(ci===kc)return;let ei=h.headers.findIndex(x=>nhdr(x)===nhdr(sh));if(ei<0)return;let a=r[ci],b=h.row[ei];if(String(a).trim()!==""&&String(b).trim()!==""&&!sameVal(a,b)&&!diffs.some(d=>d.startsWith(sh+":")))diffs.push(`${sh}: sample ${a} vs evidence ${b} (${h.file})`)})});
+  pdfs.forEach(p=>{if(p.text.includes(key))files.add(p.name)});
+  let status=!files.size?"Not Found":diffs.length?"Mismatch":"Matched";
+  out.push({row:n+2,key:r[kc],status,files:[...files],notes:status==="Not Found"?"Key not present in any evidence file":diffs.join("; ")});
+ });
+ let matched=out.filter(x=>x.status==="Matched").length;
+ return {at:new Date().toLocaleString(),mode:"local",prompt:c.testingPrompt,keyColumn:sample.headers[kc],sampleName:sample.name,evidenceNames:evid.map(e=>e.name),total:out.length,matched,exceptions:out.length-matched,rows:out.slice(0,300)};
+}
+function aiResultHtml(r){
+ let j=r.ai||{},cols=j.columns&&j.columns.length?j.columns:(j.records&&j.records[0]?Object.keys(j.records[0]):[]);
+ let good=/PASSED/i.test(j.overall_result||"")&&!/FAILED/i.test(j.overall_result||"");
+ const cell=v=>{v=String(v==null?"":v);return /^(MATCHED|PASSED)/i.test(v)?`<span class="pill pass">${esc(v)}</span>`:/EXCEPTION|FAILED|NOT FOUND/i.test(v)?`<span class="pill fail">${esc(v)}</span>`:esc(v)||"—"};
+ return `<div class="result ${good?"ok":"bad"}"><h4>${esc(j.overall_result||"AI result")}</h4><div class="muted">AI agent${r.model?" ("+esc(r.model)+")":""} · Run at ${esc(r.at)} · Sample: ${esc(r.sampleName)} · Evidence: ${esc(r.evidenceNames.join(", "))}</div></div>
+ ${j.summary?`<div class="infoBox" style="margin-top:12px">${esc(j.summary)}</div>`:""}
+ ${cols.length?`<h3 style="margin:16px 0 8px">Record-level Reconciliation</h3><div style="overflow-x:auto"><table class="table"><tr>${cols.map(x=>`<th>${esc(x)}</th>`).join("")}</tr>${j.records.map(rec=>`<tr>${cols.map(x=>`<td>${cell(rec[x])}</td>`).join("")}</tr>`).join("")}</table></div>`:""}
+ ${(j.exceptions||[]).length?`<h3 style="margin:16px 0 8px">Exceptions</h3>${j.exceptions.map(x=>`<div class="exception"><b>${esc(x.record)}</b> — ${esc(x.failed_field)}<br>System: ${esc(x.system_value)} · Evidence: ${esc(x.evidence_value)} · Variance: ${esc(x.variance)}<br><span class="reason">${esc(x.reason)}</span></div>`).join("")}`:""}
+ <div class="infoBox" style="margin-top:12px"><b>Prompt used</b><br>${esc(r.prompt)}</div>
+ ${cols.length?`<br><button class="btn secondary" onclick="exportFlow()">Export Result CSV</button>`:""}`;
+}
+function flowResultHtml(r){
+ if(r.mode==="llm")return aiResultHtml(r);
+ let ok=r.exceptions===0&&r.total>0;
+ return `<div class="result ${r.mode==="llm"||ok?"ok":"bad"}"><h4>${r.mode==="llm"?"AI Result":ok?"✓ No exceptions":"⚠ "+r.exceptions+" exception(s) found"}</h4><div class="muted">Run at ${esc(r.at)} · Sample: ${esc(r.sampleName)} · Evidence: ${esc(r.evidenceNames.join(", "))}</div></div>
+ <div class="infoBox" style="margin-top:12px"><b>Prompt used</b><br>${esc(r.prompt)}</div>
+ ${r.mode==="llm"?`<div class="panel" style="margin-top:12px;white-space:pre-wrap">${esc(r.text)}</div>`:`<div class="cards" style="margin-top:12px">${kpi("Sample rows",r.total,"teal")}${kpi("Matched",r.matched,"green")}${kpi("Exceptions",r.exceptions,"red")}${kpi("Key column",esc(r.keyColumn))}</div>
+ <table class="table"><tr><th>Row</th><th>Key</th><th>Result</th><th>Evidence files</th><th>Details</th></tr>${r.rows.map(x=>`<tr><td>${x.row}</td><td><b>${esc(x.key)}</b></td><td><span class="pill ${x.status==="Matched"?"pass":"fail"}">${x.status}</span></td><td>${esc(x.files.join(", "))||"—"}</td><td>${esc(x.notes)||"—"}</td></tr>`).join("")||'<tr><td colspan="5" class="empty">No rows evaluated.</td></tr>'}</table>
+ <div class="muted" style="margin-top:8px">Evaluated by the built-in POC matching engine (key lookup + shared-column comparison). Connect an LLM endpoint to run the prompt with AI.</div>
+ <br><button class="btn secondary" onclick="exportFlow()">Export Result CSV</button>`}`;
+}
+function exportFlow(){let c=controls[flowIdx];if(!c||!c.lastRun)return;let q=v=>'"'+String(v).replace(/"/g,'""')+'"';if(c.lastRun.mode==="llm"){let j=c.lastRun.ai||{},cols=j.columns||[];let rows=[cols.map(q).join(","),...(j.records||[]).map(r=>cols.map(x=>q(r[x]==null?"":r[x])).join(","))];let a=document.createElement("a");a.href=URL.createObjectURL(new Blob([rows.join("\n")],{type:"text/csv"}));a.download=c.id+"_ai_flow_result.csv";a.click();URL.revokeObjectURL(a.href);return}let rows=["Row,Key,Result,Evidence files,Details",...c.lastRun.rows.map(x=>[x.row,q(x.key),x.status,q(x.files.join("; ")),q(x.notes)].join(","))];let a=document.createElement("a");a.href=URL.createObjectURL(new Blob([rows.join("\n")],{type:"text/csv"}));a.download=c.id+"_flow_result.csv";a.click();URL.revokeObjectURL(a.href)}
+async function runFlow(){
+ let c=controls[flowIdx];if(!c)return;
+ if(!c.testingPrompt)return toast("No testing prompt configured for this control");
+ let sf=[...document.getElementById("flowSample").files],ef=[...document.getElementById("flowEvidence").files];
+ if(sf.length!==1)return toast("Select exactly one sample file");
+ if(!/\.(xlsx|xls|csv)$/i.test(sf[0].name))return toast("Sample must be an Excel (or CSV) file");
+ if(!ef.length)return toast("Select at least one evidence file");
+ if(ef.some(f=>!/\.(xlsx|xls|pdf)$/i.test(f.name)))return toast("Evidence files must be Excel or PDF");
+ let btn=document.getElementById("flowRun");btn.disabled=true;btn.textContent="Running…";
+ try{
+  let sample=await readTable(sf[0]),evid=await Promise.all(ef.map(readEvidence));
+  let res=await runPrompt(c,sample,evid);
+  c.lastRun=res;c.status="Pending Approval";c.exceptions=res.exceptions||0;c.approval={status:"Pending Approval",note:"",by:"",at:new Date().toLocaleString()};(c.approvalLog=c.approvalLog||[]).push({...c.approval,note:"Flow run submitted for approval"});addEvent(c.id,"Generate Flow run: "+(res.mode==="llm"?"AI agent result — "+((res.ai&&res.ai.overall_result)||"completed"):res.matched+" matched, "+res.exceptions+" exception(s)"));
+  let i=flowIdx;renderAll();flowIdx=i;
+  document.getElementById("flowResult").innerHTML=flowResultHtml(res);
+ }catch(e){toast("Flow failed: "+e.message)}
+ btn.disabled=false;btn.textContent="Run Flow";
+}
+let managing=-1;
+function manageControl(i){
+ let c=controls[i];if(!c)return;managing=i;let r=rawOf(c);
+ document.getElementById("modalTitle").textContent="Manage Control · "+c.id;
+ document.getElementById("modalBody").innerHTML=`<div class="fld"><label>Linked Process</label><input value="${esc(c.process)}" disabled></div>`+Object.keys(r).map((k,j)=>{let v=String(r[k]??"");return `<div class="fld"><label>${esc(k)}</label>${v.length>70||v.includes("\n")?`<textarea data-k="${j}">${esc(v)}</textarea>`:`<input data-k="${j}" value="${esc(v)}">`}</div>`}).join("")+`<div class="fld"><label>Testing Prompt</label><textarea id="testingPrompt" placeholder="Enter the testing prompt for this control">${esc(c.testingPrompt||"")}</textarea></div>`;
+ document.getElementById("modalBg").classList.add("show");
+}
+function closeModal(){document.getElementById("modalBg").classList.remove("show");managing=-1}
+function saveManage(){
+ let c=controls[managing];if(!c)return;let r={...rawOf(c)},keys=Object.keys(r);
+ document.querySelectorAll("#modalBody [data-k]").forEach(el=>{r[keys[+el.dataset.k]]=el.value.trim()});
+ c.raw=r;let np=document.getElementById("testingPrompt").value.trim();if(np!==(c.testingPrompt||""))delete c.lastRun;c.testingPrompt=np;
+ closeModal();renderAll();toast("Control saved");
+}
+function deleteControl(id){let i=controls.findIndex(c=>c.id===id);if(i<0||!confirm("Delete "+id+"?"))return;controls.splice(i,1);renderAll()}
+function resetControls(){if(!confirm("Reset all controls, events and processes to defaults?"))return;controls=initialControls.map(x=>({...x}));events=[];localStorage.removeItem("aglius_processes");localStorage.removeItem("aglius_rcm_files");renderAll();pushState()}
+function renderProcList(){let ps=getProcs();document.getElementById("procList").innerHTML=ps.map(p=>`<div class="process-mini">${esc(p)}</div>`).join("")||'<div class="process-mini">None yet</div>'}
+function renderAll(){renderProcList();renderAdminProcesses();renderAdminRcm();renderAdminControls();renderHome();renderControls();renderApprover();renderManager();renderCxo();renderHistory();save()}
+renderAll();
+syncRole();showPage(curPage()||(inAdmin()?"admin-processes":"home"));
+</script>
+</body></html>
