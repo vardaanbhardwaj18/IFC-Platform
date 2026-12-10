@@ -419,6 +419,7 @@ function aiResultHtml(r){
  const cell=v=>{v=String(v==null?"":v);return /^(MATCHED|PASSED)/i.test(v)?`<span class="pill pass">${esc(v)}</span>`:/EXCEPTION|FAILED|NOT FOUND/i.test(v)?`<span class="pill fail">${esc(v)}</span>`:esc(v)||"—"};
  return `<div class="result ${good?"ok":"bad"}"><h4>${esc(j.overall_result||"AI result")}</h4><div class="muted">AI agent${r.model?" ("+esc(r.model)+")":""} · Run at ${esc(r.at)} · Sample: ${esc(r.sampleName)} · Evidence: ${esc(r.evidenceNames.join(", "))}</div></div>
  ${j.summary?`<div class="infoBox" style="margin-top:12px">${esc(j.summary)}</div>`:""}
+ ${j.verification?`<div class="muted" style="margin-top:8px">✔ ${esc(j.verification)}</div>`:""}
  ${cols.length?`<h3 style="margin:16px 0 8px">Record-level Reconciliation</h3><div style="overflow-x:auto"><table class="table"><tr>${cols.map(x=>`<th>${esc(x)}</th>`).join("")}</tr>${j.records.map(rec=>{let bad=cols.some(x=>x!=="Remarks"&&/EXCEPTION|NOT FOUND|FAIL/i.test(String(rec[x]==null?"":rec[x])));return `<tr${bad?' style="background:#fdf1f0"':""}>${cols.map(x=>x==="Remarks"?`<td style="min-width:280px;white-space:normal;line-height:1.45;${bad?"color:#8a1f17;font-weight:600":"color:#4b5563"}">${esc(rec[x]==null?"":rec[x])||"—"}</td>`:`<td>${cell(rec[x])}</td>`).join("")}</tr>`}).join("")}</table></div>`:""}
  <div class="infoBox" style="margin-top:12px"><b>Prompt used</b><br>${esc(r.prompt)}</div>
  ${cols.length?`<br><button class="btn secondary" onclick="exportFlow()">Export Result CSV</button>`:""}`;
