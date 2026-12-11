@@ -271,12 +271,12 @@ function renderAdminProcesses(){
  <div class="panel"><h3>Processes</h3><table class="table"><tr><th>Process</th><th>Description</th><th>Linked RCM</th><th>Controls</th><th></th></tr>${ps.map((p,i)=>`<tr><td><b>${esc(p.name)}</b></td><td>${esc(p.description)||'<span class="muted">—</span>'}</td><td>${files.filter(f=>f.process===p.name).map(f=>esc(f.fileName)).join("<br>")||'<span class="muted">None</span>'}</td><td>${controls.filter(c=>c.process===p.name).length}</td><td><button class="btn danger" onclick="removeProcess(${i})">Remove</button></td></tr>`).join("")||'<tr><td colspan="5" class="empty">No processes yet. Create one above.</td></tr>'}</table></div>`}
 function addProcess(){let n=document.getElementById("newProcName").value.trim(),d=document.getElementById("newProcDesc").value.trim();if(!n)return toast("Process name is required");let ps=getProcObjs();if(ps.some(p=>p.name.toLowerCase()===n.toLowerCase()))return toast("Process already exists");ps.push({name:n,description:d});setProcs(ps);renderAll();toast("Process created")}
 function removeProcess(i){let ps=getProcObjs(),p=ps[i];if(controls.some(c=>c.process===p.name)&&!confirm(p.name+" has controls. Remove the process anyway?"))return;ps.splice(i,1);setProcs(ps);renderAll();toast("Process removed")}
-let rcmPending=null;
+let rcmPending=null,rcmReport=null;
 function parseCSV(t){let rows=[],r=[],f="",q=false;for(let i=0;i<t.length;i++){let c=t[i];if(q){if(c==='"'){if(t[i+1]==='"'){f+='"';i++}else q=false}else f+=c}else if(c==='"')q=true;else if(c===","){r.push(f);f=""}else if(c==="\n"||c==="\r"){if(c==="\r"&&t[i+1]==="\n")i++;r.push(f);f="";rows.push(r);r=[]}else f+=c}if(f!==""||r.length){r.push(f);rows.push(r)}return rows.filter(x=>x.some(y=>y.trim()))}
 function renderAdminRcm(){
  let files=getRcmFiles(),ps=getProcs(),pend=rcmPending;
- let link=pend?`<div class="result ok"><h4>${esc(pend.fileName)} — ${pend.rows.length} control(s) found</h4><p>Which process should this RCM be linked to?</p>${ps.length?`<div class="toolbar"><select id="rcmProc" style="padding:9px;border:1px solid #d5d8de;border-radius:7px;min-width:240px"><option value="">Select a process…</option>${ps.map(p=>`<option>${esc(p)}</option>`).join("")}</select><button class="btn primary" onclick="confirmRcm()">Link &amp; Import</button><button class="btn secondary" onclick="cancelRcm()">Cancel</button></div>`:`<div class="exception">No processes exist yet. <a href="#/admin-processes">Create a process</a> first, then upload again.</div><button class="btn secondary" onclick="cancelRcm()">Cancel</button>`}</div>`:"";
- document.getElementById("admin-rcm").innerHTML=`<div class="panel"><h3>RCM Upload</h3><p class="muted">Upload an RCM CSV (see data/RCM_ADL.csv for the format). You'll then be asked which process it belongs to.</p><input type="file" id="rcmFile">${link}</div>
+ let link=rcmReport?`<div class="result ${rcmReport.skipped.length?"warn":"ok"}"><h4>${esc(rcmReport.fileName)} — auto-mapped using the Process column</h4>${rcmReport.mapped.length?`<table class="table"><tr><th>Process</th><th>Controls imported</th></tr>${rcmReport.mapped.map(m=>`<tr><td><b>${esc(m.process)}</b></td><td>${m.count}</td></tr>`).join("")}</table>`:""}${rcmReport.skipped.length?`<div class="exception"><b>${rcmReport.skipped.reduce((n,x)=>n+x.count,0)} control(s) NOT imported</b> because their Process value does not match any process in Process Management: ${rcmReport.skipped.map(x=>"<b>"+esc(x.value||"(blank)")+"</b> ("+x.count+")").join(", ")}. Create the process (exact same name) in Process Management and upload the RCM again.</div>`:""}</div>`:"";
+ document.getElementById("admin-rcm").innerHTML=`<div class="panel"><h3>RCM Upload</h3><p class="muted">Upload an RCM CSV (see data/RCM_ADL.csv for the format). The RCM must have a <b>Process</b> column. Each control is automatically mapped to the process of the same name listed in Process Management (no manual mapping).</p><input type="file" id="rcmFile">${link}</div>
  <div class="panel"><h3>Uploaded RCM Files</h3>${files.length?`<table class="table"><tr><th>File</th><th>Linked Process</th><th>Controls</th><th>Uploaded</th></tr>${files.slice().reverse().map(f=>`<tr><td><b>${esc(f.fileName)}</b></td><td>${esc(f.process)}</td><td>${f.count}</td><td>${esc(f.uploadedAt)}</td></tr>`).join("")}</table>`:'<div class="empty">No RCM files uploaded yet.</div>'}</div>`;
  document.getElementById("rcmFile").onchange=e=>{let f=e.target.files[0];if(!f)return;readRcmRows(f).then(rows=>{
   while(rows.length>1&&rows[0].filter(x=>String(x).trim()).length<2)rows.shift();
@@ -292,11 +292,13 @@ function renderAdminRcm(){
    iCls=col(["classification","keynonkey","keycontrol","controlclassification"],-1),
    iFreq=col(["frequency","controlfrequency"],-1),
    iCst=col(["status","controlstatus"],-1),
-   iWf=col(["workflows","workflow","workflowcount"],-1);
+   iWf=col(["workflows","workflow","workflowcount"],-1),
+   iProc=col(["process","processname","businessprocess","linkedprocess","processarea"],-1);
   let g=(r,i)=>i<0?"":String(r[i]==null?"":r[i]).trim();
-  let list=rows.map(r=>({id:g(r,iId),risk:g(r,iRisk),desc:g(r,iDesc),evidence:g(r,iEv),type:g(r,iType),owner:g(r,iOwner),system:g(r,iSys),cls:g(r,iCls),freq:g(r,iFreq),cstatus:g(r,iCst),wf:g(r,iWf),raw:Object.fromEntries(H.map((n,i)=>[n||"Column "+(i+1),String(r[i]==null?"":r[i]).trim()]))}));
+  let list=rows.map(r=>({procVal:g(r,iProc),id:g(r,iId),risk:g(r,iRisk),desc:g(r,iDesc),evidence:g(r,iEv),type:g(r,iType),owner:g(r,iOwner),system:g(r,iSys),cls:g(r,iCls),freq:g(r,iFreq),cstatus:g(r,iCst),wf:g(r,iWf),raw:Object.fromEntries(H.map((n,i)=>[n||"Column "+(i+1),String(r[i]==null?"":r[i]).trim()]))}));
   if(!list.length){rcmPending=null;renderAdminRcm();return toast("File has no data rows")}
-  rcmPending={fileName:f.name,rows:list};renderAdminRcm()}).catch(err=>toast("Could not read file: "+err.message))};
+  if(iProc<0){rcmReport=null;renderAdminRcm();return toast("Could not import: the RCM has no 'Process' column. Add a column named Process and upload again.",true)}
+  autoImportRcm(f.name,list)}).catch(err=>toast("Could not read file: "+err.message))};
 }
 function readRcmRows(f){
  return new Promise((res,rej)=>{
@@ -312,8 +314,26 @@ function readRcmRows(f){
   }
  });
 }
-function cancelRcm(){rcmPending=null;renderAdminRcm()}
-function confirmRcm(){let proc=document.getElementById("rcmProc").value;if(!proc)return toast("Select a process to link");let pend=rcmPending;let seq=controls.filter(c=>c.process===proc).length;pend.rows.forEach(x=>{if(!x.id)x.id=proc.replace(/[^A-Za-z0-9]/g,"").slice(0,4).toUpperCase()+"-"+String(++seq).padStart(3,"0");let i=controls.findIndex(c=>c.id===x.id);let n={...x,process:proc,status:"Pending",exceptions:0};if(i>=0)controls[i]={...controls[i],...x,process:proc};else controls.push(n)});let files=getRcmFiles();files.push({fileName:pend.fileName,process:proc,count:pend.rows.length,uploadedAt:new Date().toLocaleString()});setRcmFiles(files);rcmPending=null;renderAll();toast(pend.rows.length+" control(s) linked to "+proc)}
+function cancelRcm(){rcmPending=null;rcmReport=null;renderAdminRcm()}
+function normProc(x){return String(x||"").toLowerCase().replace(/[^a-z0-9]/g,"")}
+function matchProcess(val,ps){let n=normProc(val);if(!n)return null;let ex=ps.find(p=>normProc(p)===n);if(ex)return ex;
+ let part=ps.filter(p=>{let q=normProc(p);return q.startsWith(n)||n.startsWith(q)});if(part.length===1)return part[0];
+ let code=String(val).split(/[\u2013\u2014\-:|]/)[0];let nc=normProc(code);if(nc&&nc.length>=2){let c=ps.filter(p=>normProc(String(p).split(/[\u2013\u2014\-:|]/)[0])===nc);if(c.length===1)return c[0]}
+ return null}
+function autoImportRcm(fileName,rows){
+ let ps=getProcs();
+ if(!ps.length){rcmReport=null;renderAdminRcm();return toast("No processes exist yet. Create the processes in Process Management first, then upload the RCM.",true)}
+ let groups={},skippedMap={};
+ rows.forEach(x=>{let p=matchProcess(x.procVal,ps);if(p){(groups[p]=groups[p]||[]).push(x)}else{let k=x.procVal||"";skippedMap[k]=(skippedMap[k]||0)+1}});
+ let mapped=[],files=getRcmFiles();
+ Object.keys(groups).forEach(proc=>{let list=groups[proc],seq=controls.filter(c=>c.process===proc).length;
+  list.forEach(x=>{if(!x.id)x.id=proc.replace(/[^A-Za-z0-9]/g,"").slice(0,4).toUpperCase()+"-"+String(++seq).padStart(3,"0");let i=controls.findIndex(c=>c.id===x.id);let n={...x,process:proc,status:"Pending",exceptions:0};delete n.procVal;if(i>=0){let u={...x,process:proc};delete u.procVal;controls[i]={...controls[i],...u}}else controls.push(n)});
+  files.push({fileName:fileName,process:proc,count:list.length,uploadedAt:new Date().toLocaleString()});mapped.push({process:proc,count:list.length})});
+ let skipped=Object.keys(skippedMap).map(k=>({value:k,count:skippedMap[k]}));
+ setRcmFiles(files);rcmReport={fileName,mapped,skipped};rcmPending=null;renderAll();
+ let tot=mapped.reduce((n,m)=>n+m.count,0);
+ if(skipped.length)toast(tot+" control(s) imported. "+skipped.reduce((n,x)=>n+x.count,0)+" NOT imported: Process value does not match any listed process.",true);
+ else toast(tot+" control(s) auto-mapped to "+mapped.map(m=>m.process).join(", "))}
 const ctlState={admin:{q:"",proc:"",page:1},owner:{q:"",proc:"",page:1}};const CTL_PAGE=10;
 const ctlHost={admin:"admin-controls",owner:"controls"};
 function rawOf(c){return c.raw||{"Control ID":c.id,"Risk":c.risk}}
