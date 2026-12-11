@@ -232,7 +232,7 @@ function openProcResults(pi){
  document.getElementById("procBg").classList.add("show")}
 function ownerFeedbackPanel(){
  if(document.getElementById("role").value!=="Control Owner")return"";
- let l=controls.filter(c=>c.lastRun&&c.approval&&["Approved","Sent Back","Query Raised","Rejected","Resubmitted"].includes(c.approval.status));
+ let l=controls.filter(c=>c.lastRun&&c.approval&&["Approved","Auto-Approved","Sent Back","Query Raised","Rejected","Resubmitted"].includes(c.approval.status));
  l.sort((a,b)=>(canRespond(b)&&b.approval.status!=="Resubmitted")-(canRespond(a)&&a.approval.status!=="Resubmitted"));
  let need=l.filter(c=>canRespond(c)&&c.approval.status!=="Resubmitted").length;
  return `<div class="panel"><div class="toolbar"><div><h3>Approver Feedback</h3><span class="muted">Comments and decisions from the Control Approver. ${need?`<b style="color:#8e342d">${need} control(s) need your response.</b>`:"Nothing pending from you."}</span></div></div>${l.length?`<div style="overflow-x:auto"><table class="table"><tr><th>Control</th><th>Process</th><th>Approver Status</th><th>Approver Comment</th><th>By / Time</th><th></th></tr>${l.map(c=>{let a=c.approval,i=controls.indexOf(c);return `<tr><td><b>${esc(c.id)}</b></td><td><span class="tag">${esc(c.process)}</span></td><td>${apvPill(a.status)}</td><td style="min-width:220px;white-space:normal">${esc(a.note)||"—"}</td><td class="muted" style="font-size:12px">${esc(a.by||"")}<br>${esc(a.at||"")}</td><td><button class="btn ${canRespond(c)&&a.status!=="Resubmitted"?"primary":"secondary"}" style="padding:4px 9px;font-size:11px" onclick="openResp(${i})">${canRespond(c)?"View comment & respond":"View comments"}</button></td></tr>`}).join("")}</table></div>`:'<div class="empty">No approver feedback yet. Once the Approver approves, sends back or raises a query on a control you ran, it will appear here.</div>'}</div>`}
@@ -281,22 +281,61 @@ function cxoExtra(){let m=dashM(),pr=procRows(),ins=insights();
 /* ---- Key Insights PDF (no external library) ---- */
 function pdfEsc(s){return String(s).replace(/[^\x20-\x7E]/g,"-").replace(/\\/g,"\\\\").replace(/\(/g,"\\(").replace(/\)/g,"\\)")}
 function pdfWrap(s,n){let l=[],c="";String(s).split(/\s+/).forEach(x=>{if((c+" "+x).trim().length>n){l.push(c);c=x}else c=(c+" "+x).trim()});if(c)l.push(c);return l}
+function isCleanRun(r){if(!r)return false;if(r.mode==="llm"){let j=r.ai||{},o=String(j.overall_result||"");if(!/PASS/i.test(o)||/FAIL/i.test(o))return false;let recs=j.records||[];if(!recs.length)return false;return !recs.some(x=>Object.keys(x).some(k=>k!=="Remarks"&&/EXCEPTION|NOT FOUND|FAIL/i.test(String(x[k]==null?"":x[k]))))&&!(j.exceptions&&j.exceptions.length)}return r.exceptions===0&&r.total>0}
+function excCount(r){if(!r)return 0;if(r.mode==="llm"){let n=0,j=r.ai||{};(j.records||[]).forEach(x=>{if(Object.keys(x).some(k=>k!=="Remarks"&&/EXCEPTION|NOT FOUND|FAIL/i.test(String(x[k]==null?"":x[k]))))n++});return Math.max(n,(j.exceptions||[]).length,r.exceptions||0)}return r.exceptions||0}
+function showPassPopup(id){let o=document.getElementById("passPop");if(o)o.remove();let d=document.createElement("div");d.id="passPop";d.style.cssText="position:fixed;inset:0;z-index:2147483647;display:flex;align-items:center;justify-content:center;background:rgba(14,26,43,.55);cursor:pointer";
+ d.innerHTML='<div style="background:#fff;border-radius:12px;padding:30px 38px;max-width:460px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.45);border-top:6px solid #2c7a58"><div style="font-size:50px;line-height:1">✅</div><h2 style="margin:10px 0 8px;color:#1f5c42">Control '+esc(id)+' Passed — 100% Match</h2><p style="margin:0 0 10px;color:#1b2330;line-height:1.5">No exceptions were found. This control is <b>auto-approved</b>, so approver approval is skipped.</p><small style="color:#69717d">Closing in 5 seconds… (click to close)</small></div>';
+ d.onclick=()=>d.remove();document.body.appendChild(d);setTimeout(()=>{if(d.parentNode)d.remove()},5000)}
+function failDetail(c){let r=c.lastRun,recs=[],checks={};if(!r)return{recs,checks,total:0};
+ if(r.mode==="llm"){let j=r.ai||{},cols=j.columns&&j.columns.length?j.columns:(j.records&&j.records[0]?Object.keys(j.records[0]):[]),idc=cols[0];(j.records||[]).forEach(x=>{let bad=cols.filter(k=>k!=="Remarks"&&k!==idc&&/EXCEPTION|NOT FOUND|FAIL/i.test(String(x[k]==null?"":x[k])));if(bad.length){bad.forEach(k=>checks[k]=(checks[k]||0)+1);recs.push({id:String(x[idc]||""),bad,remark:String(x.Remarks||"")})}});return{recs,checks,total:(j.records||[]).length}}
+ (r.rows||[]).filter(x=>x.status!=="Matched").forEach(x=>{checks.Mismatch=(checks.Mismatch||0)+1;recs.push({id:String(x.key),bad:["Mismatch"],remark:String(x.notes||"")})});return{recs,checks,total:r.total||0}}
+function mitigationFor(k){k=String(k);
+ if(/rate/i.test(k))return"Correct the rate in the billing/ERP master to match the approved contract rate matrix, recalculate the affected invoices and raise a debit/credit note for the difference. Restrict edit access to rate master data.";
+ if(/interest|amount|value|variance|tax|price/i.test(k))return"Recompute the amount using the approved formula, post a correcting entry with approval, and add a maker-checker review before posting.";
+ if(/month|day|date|aging|ageing|period/i.test(k))return"Validate date fields at source and fix the aging/day-count logic in the system; re-run the calculation for the affected records.";
+ if(/quant|qty|count|stock|physical/i.test(k))return"Perform a recount, investigate the cause (timing, unrecorded movements, losses), and post the adjustment with approval.";
+ if(/contract|exist|found|presence|vendor|master/i.test(k))return"Obtain and verify the missing contract/evidence, update the master data, and confirm completeness of the source list.";
+ return"Investigate the root cause of the mismatch, correct the record in the source system, document the fix and re-run the control to confirm.";}
+function riskLevel(c){let d=failDetail(c),n=d.recs.length,rate=d.total?n/d.total:0;if(c.approval&&c.approval.status==="Rejected"||n>=5||rate>=.25)return"High";if(n>=2||rate>=.1)return"Medium";return n?"Low":"Medium"}
 function buildInsightsPdf(){let m=dashM(),pr=procRows(),pages=[],ops=[],y=0;
  const col=h=>[1,3,5].map(i=>(parseInt(h.slice(i,i+2),16)/255).toFixed(3)).join(" ");
  const T=(s,x,yy,sz,b,c)=>ops.push("BT /"+(b?"F2":"F1")+" "+sz+" Tf "+col(c||"#1b2330")+" rg "+x+" "+yy+" Td ("+pdfEsc(s)+") Tj ET");
  const Rc=(x,yy,w,h,c)=>ops.push(col(c)+" rg "+x+" "+yy+" "+w+" "+h+" re f");
- const np=()=>{if(ops.length)pages.push(ops);ops=[];Rc(0,806,595,36,"#16294a");Rc(0,803,595,3,"#b08a4a");T("IFC Control Environment - Key Insights Report",36,818,14,1,"#ffffff");y=780};
+ const np=()=>{if(ops.length)pages.push(ops);ops=[];Rc(0,806,595,36,"#16294a");Rc(0,803,595,3,"#b08a4a");T("IFC Control Environment - Detailed Key Insights Report",36,818,14,1,"#ffffff");y=780};
  const need=h=>{if(y-h<50)np()};
- const H=s=>{need(40);T(s,36,y,12,1,"#16294a");Rc(36,y-4,523,1,"#b08a4a");y-=22};
- np();T("Generated "+new Date().toLocaleString()+" | Entity: ADL",36,y,9,0,"#69717d");y-=24;
+ const H=s=>{need(46);y-=6;T(s,36,y,12.5,1,"#16294a");Rc(36,y-4,523,1.2,"#b08a4a");y-=22};
+ const P=(s,x,sz,b,c,w)=>{pdfWrap(s,w||95).forEach(ln=>{need(sz+4);T(ln,x||36,y,sz||10,b,c);y-=(sz||10)+4})};
+ const B=(s,x,w)=>{pdfWrap(s,w||88).forEach((ln,j)=>{need(14);if(j===0)Rc((x||44),y+2,4,4,"#b08a4a");T(ln,(x||44)+10,y,10);y-=14})};
+ np();T("Generated "+new Date().toLocaleString()+" | Entity: ADL | Prepared for: CXO",36,y,9,0,"#69717d");y-=24;
  let k=[["Total Controls",m.t,"#16294a"],["Executed",m.executed,"#1f6f78"],["Passed",m.st.Passed,"#2c7a58"],["Failed",m.st.Failed,"#b2433b"],["Open Exceptions",m.exc,"#b2433b"],["Pass Rate",pctOf(m.st.Passed,m.t)+"%","#b08a4a"]];
- k.forEach((x,i)=>{let bx=36+i*88;Rc(bx,y-44,84,48,"#f2f0ea");Rc(bx,y-44,3,48,x[2]);T(x[0],bx+9,y-14,7.5,0,"#69717d");T(String(x[1]),bx+9,y-36,16,1,x[2])});y-=70;
- H("Key Insights");insights().forEach(s=>{pdfWrap(s,92).forEach((ln,j)=>{need(14);if(j===0)Rc(40,y+1,4,4,"#b08a4a");T(ln,52,y,10);y-=14});y-=4});y-=6;
- H("Process-wise Summary");need(20);["Process","Controls","Passed","Failed","Not Started","Exceptions","Pass Rate"].forEach((h,i)=>T(h,[36,230,285,330,375,440,490][i],y,8.5,1,"#69717d"));y-=14;
- pr.forEach(r=>{need(18);T(r.p.slice(0,36),36,y,9.5);[r.list.length,r.pass,r.fail,r.ns,r.exc].forEach((v,i)=>T(String(v),[230,285,330,375,440][i]+8,y,9.5));Rc(490,y-1,50,6,"#e3dfd2");Rc(490,y-1,50*r.rate/100,6,"#2c7a58");T(r.rate+"%",544,y,8.5);y-=16});y-=8;
- H("Approver Activity");[["Awaiting review",m.await.length],["Approved",m.approved.length],["Sent back",m.sent.length],["Queries raised",m.query.length],["Rejected",m.rej.length],["Resubmitted by owners",m.resub.length]].forEach(x=>{need(14);T(x[0],52,y,10);T(String(x[1]),250,y,10,1);y-=14});y-=8;
- H("Controls Needing Attention");let att=controls.filter(c=>cState(c)==="Failed"||(c.approval&&["Sent Back","Query Raised","Rejected"].includes(c.approval.status))).slice(0,15);
- if(!att.length){T("None - no failed or returned controls.",52,y,10);y-=14}else att.forEach(c=>{need(14);T(c.id,52,y,9.5,1);T(String(c.process).slice(0,30),150,y,9.5);T((c.exceptions||0)+" exception(s)",330,y,9.5);T(c.approval?c.approval.status:"-",430,y,9.5);y-=14});
+ k.forEach((x,i)=>{let bx=36+i*88;Rc(bx,y-44,84,48,"#f2f0ea");Rc(bx,y-44,3,48,x[2]);T(x[0],bx+9,y-14,7.5,0,"#69717d");T(String(x[1]),bx+9,y-36,16,1,x[2])});y-=72;
+ let failed=controls.filter(c=>cState(c)==="Failed"),auto=controls.filter(c=>c.approval&&c.approval.status==="Auto-Approved");
+ H("1. Executive Summary");
+ P("The control environment covers "+m.t+" control(s) across "+pr.length+" process(es). "+m.executed+" control(s) ("+pctOf(m.executed,m.t)+"%) have been executed: "+m.st.Passed+" passed and "+m.st.Failed+" failed, an overall pass rate of "+pctOf(m.st.Passed,m.t)+"%. "+m.exc+" exception(s) are open. "+(auto.length?auto.length+" control(s) achieved a 100% match and were auto-approved without approver review. ":"")+(m.await.length?m.await.length+" control(s) are awaiting approver review. ":"")+(m.need.length?m.need.length+" control(s) are with control owners after approver action. ":"")+(failed.length?"Priority attention is required on the failed controls detailed in Section 4.":"No failed controls at this time."),36,10);y-=4;
+ H("2. Key Insights");insights().forEach(s=>B(s));y-=4;
+ H("3. Process-wise Analysis");need(20);["Process","Controls","Passed","Failed","Not Started","Exceptions","Pass Rate"].forEach((h,i)=>T(h,[36,230,285,330,375,440,490][i],y,8.5,1,"#69717d"));y-=14;
+ pr.forEach(r=>{need(18);T(r.p.slice(0,36),36,y,9.5);[r.list.length,r.pass,r.fail,r.ns,r.exc].forEach((v,i)=>T(String(v),[230,285,330,375,440][i]+8,y,9.5));Rc(490,y-1,50,6,"#e3dfd2");Rc(490,y-1,50*r.rate/100,6,"#2c7a58");T(r.rate+"%",544,y,8.5);y-=16});y-=4;
+ pr.filter(r=>r.list.length).forEach(r=>{let s=r.p+": "+(r.ns===r.list.length?"no controls executed yet - coverage gap.":r.fail?r.fail+" of "+r.list.length+" control(s) failed with "+r.exc+" exception(s); remediation required before sign-off.":r.pass===r.list.length?"all controls passed; no action required.":r.pass+" passed, "+r.ns+" not yet executed.");B(s,44,90)});y-=4;
+ H("4. Detailed Findings - Failures, Reasons and Mitigations");
+ if(!failed.length){P("No failed controls. All executed controls passed.",36,10)}
+ failed.slice(0,20).forEach((c,ci)=>{let d=failDetail(c),lv=riskLevel(c),lc=lv==="High"?"#b2433b":lv==="Medium"?"#a67c2e":"#2c7a58";need(90);
+  Rc(36,y-6,523,20,"#f2f0ea");Rc(36,y-6,4,20,lc);T(c.id+"  |  "+String(c.process).slice(0,40),46,y,10.5,1,"#16294a");T("Risk: "+lv,500,y,9.5,1,lc);y-=24;
+  let rk=String(c.risk||(rawOf(c)||{}).Risk||"");if(rk)P("Risk addressed: "+rk,44,9,0,"#4b5563",98);
+  P("Result: "+((c.lastRun&&c.lastRun.ai&&c.lastRun.ai.overall_result)||"Failed")+"  |  Records tested: "+(d.total||"n/a")+"  |  Records with exceptions: "+d.recs.length+"  |  Approver status: "+(c.approval?c.approval.status:"n/a"),44,9.5,1);
+  if(c.lastRun&&c.lastRun.ai&&c.lastRun.ai.summary)P("Summary: "+c.lastRun.ai.summary,44,9.5,0,"#1b2330",98);
+  if(d.recs.length){T("Why records failed:",44,y,10,1,"#b2433b");y-=14;d.recs.slice(0,12).forEach(x=>B(x.id+" ["+x.bad.join(", ")+"]: "+(x.remark||"Mismatch against evidence."),52,86));if(d.recs.length>12){P("... and "+(d.recs.length-12)+" more record(s) - see the downloaded CSV result.",52,9,0,"#69717d")}}
+  let ks=Object.keys(d.checks);T("Recommended mitigations:",44,y,10,1,"#1f6f78");y-=14;(ks.length?ks:["General"]).forEach(kk=>B((ks.length?kk+" ("+(d.checks[kk]||0)+" record(s)): ":"")+mitigationFor(kk),52,86));
+  let st=c.approval?c.approval.status:"";P("Owner / approver follow-up: "+(st==="Rejected"?"Rejected by approver - control owner to rework, fix the root cause and re-run the control.":st==="Sent Back"||st==="Query Raised"?"Awaiting control owner response/documents to the approver's "+(st==="Sent Back"?"send-back.":"query."):st==="Resubmitted"?"Owner has resubmitted; awaiting approver re-review.":st==="Pending Approval"?"Awaiting approver decision.":"Pending review."),44,9.5,0,"#1b2330",98);
+  P("Suggested timeline: "+(lv==="High"?"Immediate - within 7 days.":lv==="Medium"?"Within 30 days.":"Next review cycle."),44,9.5,0,"#1b2330");
+  let lg=(c.approvalLog||[]).filter(x=>x.note&&x.note!=="Flow run submitted for approval").slice(-3);if(lg.length){T("Approver / owner comments:",44,y,10,1,"#16294a");y-=14;lg.forEach(x=>B(x.status+" ("+(x.by||"-")+", "+(x.at||"")+"): "+x.note,52,86))}
+  y-=10});
+ if(failed.length>20)P("... "+(failed.length-20)+" additional failed control(s) not shown.",36,9,0,"#69717d");
+ H("5. Approver Activity");[["Awaiting review",m.await.length],["Approved by approver",m.approved.length],["Auto-approved (100% match)",auto.length],["Sent back",m.sent.length],["Queries raised",m.query.length],["Rejected",m.rej.length],["Resubmitted by owners",m.resub.length]].forEach(x=>{need(14);T(x[0],52,y,10);T(String(x[1]),260,y,10,1);y-=14});y-=4;
+ H("6. Recommended Next Steps for Management");
+ let st=[];if(failed.length)st.push("Prioritise remediation of the "+failed.length+" failed control(s), starting with High-risk items, and track closure dates with each control owner.");if(m.need.length)st.push("Follow up with control owners on "+m.need.length+" control(s) awaiting a response to approver comments.");if(m.await.length)st.push("Ask approvers to clear the "+m.await.length+" control(s) in the approval queue.");let idle=pr.filter(r=>r.list.length&&r.ns===r.list.length).map(r=>r.p);if(idle.length)st.push("Start testing in processes with no execution yet: "+idle.join(", ")+".");st.push("Address root causes (master-data accuracy, calculation logic, review checkpoints) rather than only correcting individual records, and re-test after fixes.");st.push("Review this report again after remediation to confirm exceptions have closed.");st.forEach(s=>B(s));y-=4;
+ H("7. Appendix - Passed and Not Started Controls");
+ let ps=controls.filter(c=>cState(c)==="Passed").map(c=>c.id+(c.approval&&c.approval.status==="Auto-Approved"?" (auto)":""));P("Passed ("+ps.length+"): "+(ps.join(", ")||"none"),36,9.5);
+ let ns=controls.filter(c=>cState(c)==="Not Started").map(c=>c.id);P("Not started ("+ns.length+"): "+(ns.join(", ")||"none"),36,9.5);
  pages.push(ops);
  let objs=[];objs[1]="<< /Type /Catalog /Pages 2 0 R >>";let kids=[];
  pages.forEach((o,i)=>{let pn=5+i*2,cn=pn+1;kids.push(pn+" 0 R");let st=o.join("\n")+"\nBT /F1 8 Tf 0.4 0.4 0.4 rg 36 24 Td (Page "+(i+1)+" of "+pages.length+" | Confidential - generated by IFC Platform) Tj ET";objs[pn]="<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents "+cn+" 0 R >>";objs[cn]="<< /Length "+st.length+" >>\nstream\n"+st+"\nendstream"});
@@ -455,7 +494,7 @@ function fillCtl(k){
 function ctlPage(k,n){ctlState[k].page=Math.max(1,n);fillCtl(k)}
 function viewControl(id){let c=controls.find(x=>x.id===id);if(!c)return;alert("Linked Process: "+c.process+"\n"+Object.entries(rawOf(c)).map(x=>x[0]+": "+(x[1]||"—")).join("\n"))}
 const apvState={q:"",st:"",page:1};
-function apvPill(st){let cls=st==="Approved"?"pass":st==="Rejected"?"fail":(st==="Pending Approval"||st==="Resubmitted")?"pending":st==="Sent Back"||st==="Query Raised"?"warn":"info";return `<span class="pill ${cls}">${esc(st||"—")}</span>`}
+function apvPill(st){let cls=(st==="Approved"||st==="Auto-Approved")?"pass":st==="Rejected"?"fail":(st==="Pending Approval"||st==="Resubmitted")?"pending":st==="Sent Back"||st==="Query Raised"?"warn":"info";return `<span class="pill ${cls}">${esc(st||"—")}</span>`}
 function runSummary(c){let r=c.lastRun;if(!r)return "—";if(r.mode==="llm")return (r.ai&&r.ai.overall_result)||"AI result";return r.exceptions?`${r.exceptions} exception(s)`:"No exceptions"}
 const RESPONDABLE=["Sent Back","Query Raised","Rejected","Resubmitted"];
 function canRespond(c){return !!(c.approval&&RESPONDABLE.includes(c.approval.status))}
@@ -496,7 +535,7 @@ function renderApprover(){
 }
 function fillApv(){
  let q=apvState.q.toLowerCase(),cols=ctlCols();
- let list=controls.filter(c=>c.lastRun&&(!apvState.st||(c.approval&&c.approval.status)===apvState.st)&&(!q||(Object.values(rawOf(c)).join(" ")+" "+c.process).toLowerCase().includes(q)));
+ let list=controls.filter(c=>c.lastRun&&!(c.approval&&c.approval.status==="Auto-Approved")&&(!apvState.st||(c.approval&&c.approval.status)===apvState.st)&&(!q||(Object.values(rawOf(c)).join(" ")+" "+c.process).toLowerCase().includes(q)));
  let pages=Math.max(1,Math.ceil(list.length/CTL_PAGE));if(apvState.page>pages)apvState.page=pages;
  let rows=list.slice((apvState.page-1)*CTL_PAGE,apvState.page*CTL_PAGE);
  document.getElementById("apvCnt").textContent=list.length+" controls";
@@ -605,9 +644,10 @@ async function runFlow(){
  try{
   let sample=await readTable(sf[0]),evid=await Promise.all(ef.map(readEvidence));
   let res=await runPrompt(c,sample,evid);
-  c.lastRun=res;c.status="Pending Approval";c.exceptions=res.exceptions||0;c.approval={status:"Pending Approval",note:"",by:"",at:new Date().toLocaleString()};(c.approvalLog=c.approvalLog||[]).push({...c.approval,note:"Flow run submitted for approval"});addEvent(c.id,"Generate Flow run: "+(res.mode==="llm"?"AI agent result — "+((res.ai&&res.ai.overall_result)||"completed"):res.matched+" matched, "+res.exceptions+" exception(s)"));
+  let clean=isCleanRun(res);c.lastRun=res;c.status=clean?"Passed":"Pending Approval";c.exceptions=clean?0:excCount(res);c.approval=clean?{status:"Auto-Approved",note:"100% match - no exceptions found. Approver review not required.",by:"System",at:new Date().toLocaleString()}:{status:"Pending Approval",note:"",by:"",at:new Date().toLocaleString()};(c.approvalLog=c.approvalLog||[]).push({...c.approval,note:clean?c.approval.note:"Flow run submitted for approval"});addEvent(c.id,"Generate Flow run: "+(res.mode==="llm"?"AI agent result — "+((res.ai&&res.ai.overall_result)||"completed"):res.matched+" matched, "+res.exceptions+" exception(s)"));
   let i=flowIdx;renderAll();flowIdx=i;
   document.getElementById("flowResult").innerHTML=flowResultHtml(res);
+  if(clean)showPassPopup(c.id);
  }catch(e){toast("Flow failed: "+e.message,true)}
  btn.disabled=false;btn.textContent="Run Flow";
 }
