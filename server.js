@@ -293,7 +293,7 @@ async function autoOne(c, ctx, opts) {
       if (!opts.force) {
         if (!near.length) { waiting.push(f.name + " (uploaded " + whenTxt(f) + "): waiting for evidence uploaded within " + (WIN / 3600000) + " hour(s) of it"); continue; }
         const last = Math.max(st, ...near.map(tms));
-        if (nowMs - last < SETTLE) { waiting.push(f.name + " (uploaded " + whenTxt(f) + "): waiting a few minutes for more evidence to finish uploading"); continue; }
+        if (nowMs - last < SETTLE && !opts.now) { waiting.push(f.name + " (uploaded " + whenTxt(f) + "): waiting a few minutes for more evidence to finish uploading"); continue; }
       }
       const evid = await loadEv(near);
       const ign = [...sIgnored, ...eIgnored, ...eIgn];
@@ -351,13 +351,14 @@ async function runAutoAll(opts) {
   autoRunning = false;
 }
 let _dailyDone = "";
-if (AUTO_DAILY_AT) setInterval(() => { const d = new Date(), hm = d.toISOString().slice(11, 16), day = d.toISOString().slice(0, 10); if (hm === AUTO_DAILY_AT && _dailyDone !== day) { _dailyDone = day; runAutoAll({ trigger: "daily timer" }).catch(() => {}); } }, 30000);
+if (AUTO_DAILY_AT) setInterval(() => { const d = new Date(), hm = d.toISOString().slice(11, 16), day = d.toISOString().slice(0, 10); if (mode === "auto" && hm === AUTO_DAILY_AT && _dailyDone !== day) { _dailyDone = day; runAutoAll({ trigger: "daily timer" }).catch(() => {}); } }, 30000);
 // Watcher: every AUTO_POLL_SECONDS (default 60) look for NEW sample files in OneDrive and test only those. Set to 0 to turn off.
 const AUTO_POLL_S = Number(process.env.AUTO_POLL_SECONDS || 60);
 const SETTINGS_FILE = process.env.AUTO_SETTINGS_FILE || path.join(__dirname, "auto_settings.json");
-let watchOn = true; try { const sv = JSON.parse(fs.readFileSync(SETTINGS_FILE, "utf8")); if (typeof sv.watch === "boolean") watchOn = sv.watch; } catch (e) {}
-function setWatch(on) { watchOn = !!on; try { fs.writeFileSync(SETTINGS_FILE, JSON.stringify({ watch: watchOn })); } catch (e) {} }
-if (AUTO_POLL_S > 0) setInterval(() => { if (!watchOn || autoRunning || !MS_ID || !MS_SECRET || !msRefresh || !API_KEY) return; runAutoAll({ trigger: "auto-watch" }).catch(() => {}); }, AUTO_POLL_S * 1000);
+let mode = process.env.AUTO_MODE === "auto" ? "auto" : "manual";   // "manual": all automation is off. "auto": folder is scanned and tested automatically.
+try { const sv = JSON.parse(fs.readFileSync(SETTINGS_FILE, "utf8")); if (sv.mode === "auto" || sv.mode === "manual") mode = sv.mode; } catch (e) {}
+function setMode(m) { mode = m === "auto" ? "auto" : "manual"; try { fs.writeFileSync(SETTINGS_FILE, JSON.stringify({ mode })); } catch (e) {} }
+if (AUTO_POLL_S > 0) setInterval(() => { if (mode !== "auto" || autoRunning || !MS_ID || !MS_SECRET || !msRefresh || !API_KEY) return; runAutoAll({ trigger: "auto-watch" }).catch(() => {}); }, AUTO_POLL_S * 1000);
 async function autoBrowse() {
   const root = await odList([]), tree = [];
   for (const d of root.filter(x => x.folder)) { const kids = await odList([d.name]); tree.push({ folder: d.name, children: kids.map(k => (k.folder ? "[folder] " : "") + k.name) }); }
@@ -415,8 +416,9 @@ const server = http.createServer(async (req, res) => {
     if (u.pathname === "/api/auto/run") { // scheduler / Run-now button
       const keyOk = AUTO_KEY && u.searchParams.get("key") === AUTO_KEY;
       if (!keyOk && !authOk(req)) return send(res, 401, { error: "Not allowed" });
+      if (mode !== "auto") return send(res, 409, { error: "Manual mode is on, so automatic testing is off. Switch to Automatic mode first." });
       if (autoRunning) return send(res, 200, { started: false, running: true });
-      runAutoAll({ force: u.searchParams.get("force") === "1", only: u.searchParams.get("control") || "", trigger: keyOk ? "scheduler" : "manual" }).catch(e => console.error(e));
+      runAutoAll({ now: u.searchParams.get("now") === "1", force: u.searchParams.get("force") === "1", only: u.searchParams.get("control") || "", trigger: keyOk ? "scheduler" : "manual" }).catch(e => console.error(e));
       return send(res, 202, { started: true });
     }
     if (!authOk(req)) { res.writeHead(200, { "Content-Type": "text/html" }); return res.end(LOGIN); }
@@ -444,8 +446,8 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (u.pathname === "/api/auto/clearlog" && req.method === "POST") { autoLog = []; if (!autoRunning) autoLast = null; try { fs.writeFileSync(AUTO_LOG_FILE, "[]"); } catch (e) {} return send(res, 200, { ok: true }); }
-    if (u.pathname === "/api/auto/watch" && req.method === "POST") { setWatch(u.searchParams.get("on") === "1"); return send(res, 200, { ok: true, watch: watchOn }); }
-    if (u.pathname === "/api/auto/status") return send(res, 200, { configured: true, msConfigured: !!(MS_ID && MS_SECRET), msConnected: !!msRefresh, msFolder: odRoot, ai: !!API_KEY, excel: !!XLSX, running: autoRunning, watch: watchOn, last: autoLast, dailyAt: AUTO_DAILY_AT, log: autoLog.slice(-40).reverse() });
+    if (u.pathname === "/api/auto/mode" && req.method === "POST") { setMode(u.searchParams.get("m")); return send(res, 200, { ok: true, mode }); }
+    if (u.pathname === "/api/auto/status") return send(res, 200, { configured: true, msConfigured: !!(MS_ID && MS_SECRET), msConnected: !!msRefresh, msFolder: odRoot, ai: !!API_KEY, excel: !!XLSX, running: autoRunning, mode, last: autoLast, dailyAt: AUTO_DAILY_AT, log: autoLog.slice(-40).reverse() });
     if (u.pathname === "/api/auto/browse") { try { return send(res, 200, await autoBrowse()); } catch (e) { return send(res, 200, { error: e.message }); } }
     if (u.pathname === "/api/health") return send(res, 200, { ok: true, ai: !!API_KEY, model: MODEL });
     if (u.pathname === "/api/state") {
