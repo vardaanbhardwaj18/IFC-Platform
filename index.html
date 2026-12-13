@@ -395,9 +395,13 @@ async function runAutoNow(force){try{let r=await fetch("/api/auto/run"+(force?"?
  let n=0,t=setInterval(async()=>{n++;let running=await autoTick();if(!running||n>100){clearInterval(t);await pollSync();if(location.hash==="#/autoruns")renderAutoRuns();try{let st=await (await fetch("/api/auto/status")).json(),l=st.last||{},sm=l.summary||{};toast(l.error?"Run stopped: "+l.error:(sm.tested?sm.tested+" file(s) tested: "+sm.passed+" passed, "+sm.failed+" failed":"No files were found to test. Check that each process folder has Sample and Evidence files."),!!l.error)}catch(e){}}},3000);setTimeout(autoTick,800)}
 async function autoTick(){return location.hash==="#/autoruns"?await renderAutoRuns():await loadAuto()}
 let arProc="";
-function arMode(j){return j&&j.mode==="auto"?"auto":"manual"}
+function arMode(j){return j&&j.mode==="manual"?"manual":"auto"}
+function askBox(title,msg,ok,fn){let d=document.getElementById("askBg");if(!d){d=document.createElement("div");d.id="askBg";d.className="modal-bg";d.innerHTML='<div class="modal" style="width:min(460px,94vw)"><div class="modal-h"><h3 id="askT"></h3><button class="icon" onclick="askClose()">✕</button></div><div class="modal-b" id="askM" style="white-space:pre-line;line-height:1.55;font-size:14px"></div><div class="modal-f"><button class="btn secondary" onclick="askClose()">Cancel</button><button class="btn danger" id="askOk"></button></div></div>';document.body.appendChild(d)}
+ document.getElementById("askT").textContent=title;document.getElementById("askM").textContent=msg;let b=document.getElementById("askOk");b.textContent=ok;b.onclick=()=>{askClose();fn()};d.classList.add("show")}
+function askClose(){let d=document.getElementById("askBg");if(d)d.classList.remove("show")}
+function runAutoConfirm(){askBox("Run Auto-Test Now","Do you want to run all the Sample files and processes again from scratch? Earlier results will be replaced.","Yes, run again",()=>runAutoNow(true))}
 function arCtlHtml(j){let a=arMode(j)==="auto";
- return `<div class="ar-tgl" role="group" aria-label="Run mode"><span class="${a?"":"on"}" onclick="setMode('manual')">Manual</span><label class="ar-trk" title="Switch between Manual and Automatic"><input type="checkbox" ${a?"checked":""} onchange="setMode(this.checked?'auto':'manual')"><i></i></label><span class="${a?"on":""}" onclick="setMode('auto')">Automatic</span></div><button class="sbtn pri"${a?"":" disabled title=\"Switch to Automatic to use this\""} onclick="runAutoNow(true)">▶ Run Auto-Test Now</button>`}
+ return `<div class="ar-tgl" role="group" aria-label="Run mode"><span class="${a?"":"on"}" onclick="setMode('manual')">Manual</span><label class="ar-trk" title="Switch between Manual and Automatic"><input type="checkbox" ${a?"checked":""} onchange="setMode(this.checked?'auto':'manual')"><i></i></label><span class="${a?"on":""}" onclick="setMode('auto')">Automatic</span></div><button class="sbtn pri"${a?"":" disabled title=\"Switch to Automatic to use this\""} onclick="runAutoConfirm()">▶ Run Auto-Test Now</button>`}
 function arNote(j){return arMode(j)==="auto"?'<div class="ar-hint"><b>Automatic mode.</b> Files in each process folder of the IFC folder are tested against the control\'s testing prompt, and results appear here. <b>Run Auto-Test Now</b> re-tests every file.</div>':'<div class="ar-hint"><b>Manual mode.</b> Nothing runs by itself. Use <b>Generate Flow</b> in the Control Library to upload files and run a control.</div>'}
 async function setMode(m){try{let r=await fetch("/api/auto/mode?m="+m,{method:"POST"});let j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||"failed");toast(m==="auto"?"Automatic mode ON: new files are tested automatically":"Manual mode ON: automation is off")}catch(e){toast("Could not change the mode: "+e.message,true)}autoTick()}
 function arRunsHtml(){
@@ -429,7 +433,7 @@ function openAutoDetail(i){let c=controls[i];if(!c)return;let a=c.autoRun||{},h=
  ${approvalLogHtml(c)}`;
  document.getElementById("procBg").classList.add("show")}
 async function resetDashboard(){
- if(!confirm("Are you sure you want to reset the Dashboard Data?\n\nAll run results, approver feedback, run history and activity will be cleared. Your Control Library (controls and testing prompts) will not be changed."))return;
+ if(!window._rok)return askBox("Reset Data","Are you sure you want to reset the Dashboard Data?\n\nAll run results, approver feedback, run history and activity will be cleared. Your Control Library (controls and testing prompts) will not be changed.","Reset",()=>{window._rok=1;Promise.resolve(resetDashboard()).finally(()=>{window._rok=0})});
  controls.forEach(c=>{["lastRun","approval","approvalLog","autoRun","autoHistory"].forEach(k=>{delete c[k]});c.status="Pending";c.exceptions=0});
  events=[];
  try{await fetch("/api/auto/clearlog",{method:"POST"})}catch(e){}
@@ -769,12 +773,12 @@ function saveManage(){
 }
 function deleteControl(id){let i=controls.findIndex(c=>c.id===id);if(i<0||!confirm("Delete "+id+"?"))return;controls.splice(i,1);renderAll()}
 async function resetRcm(){
- if(!confirm("Are you sure you want to reset the Control Library?\n\nThe uploaded RCM and all its controls, run results and history will be removed. Your processes will be kept."))return;
+ if(!window._rok)return askBox("Reset Data","Are you sure you want to reset the Control Library?\n\nThe uploaded RCM and all its controls, run results and history will be removed. Your processes will be kept.","Reset",()=>{window._rok=1;Promise.resolve(resetRcm()).finally(()=>{window._rok=0})});
  controls=[];events=[];localStorage.removeItem("aglius_rcm_files");rcmReport=null;
  try{await fetch("/api/auto/clearlog",{method:"POST"})}catch(e){}
  renderAll();pushState();toast("RCM and controls removed. Processes are kept.")}
 async function resetAll(){
- if(!confirm("Are you sure you want to RESET ALL?\n\nThis erases everything: all processes, the RCM and controls, run results, approver feedback, run history and activity. This cannot be undone."))return;
+ if(!window._rok)return askBox("Reset All Data","Are you sure you want to RESET ALL?\n\nThis erases everything: all processes, the RCM and controls, run results, approver feedback, run history and activity. This cannot be undone.","Reset All",()=>{window._rok=1;Promise.resolve(resetAll()).finally(()=>{window._rok=0})});
  controls=[];events=[];localStorage.removeItem("aglius_processes");localStorage.removeItem("aglius_rcm_files");rcmReport=null;
  try{await fetch("/api/auto/clearlog",{method:"POST"})}catch(e){}
  renderAll();pushState();toast("Everything has been reset")}
