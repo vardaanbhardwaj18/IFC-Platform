@@ -177,6 +177,7 @@ function mutate(id, fn) { // re-read the shared state, change one control, save
   fn(c, events);
   state.aglius_controls = JSON.stringify(controls); state.aglius_events = JSON.stringify(events.slice(-500)); persist();
 }
+function pushHist(x, e) { (x.autoHistory = x.autoHistory || []).push({ at: nowTxt(), ...e }); x.autoHistory = x.autoHistory.slice(-15); }
 async function autoOne(c, ctx, opts) {
   const folder = ctx.rootDirs.find(d => nm(d.name) === nm(c.process)) || ctx.rootDirs.find(d => nm(d.name) && (nm(c.process).startsWith(nm(d.name)) || nm(d.name).startsWith(nm(c.process))));
   if (!folder) return { skipped: "No folder named '" + c.process + "' in OneDrive" };
@@ -203,7 +204,8 @@ async function autoOne(c, ctx, opts) {
     x.lastRun = run; x.status = clean ? "Passed" : "Pending Approval"; x.exceptions = exc; x.autoSig = sig;
     x.approval = clean ? { status: "Auto-Approved", note: "100% match - no exceptions found. Approver review not required.", by: "System (auto-run)", at: nowTxt() } : { status: "Pending Approval", note: "", by: "", at: nowTxt() };
     (x.approvalLog = x.approvalLog || []).push({ ...x.approval, note: clean ? x.approval.note : "Automated run from OneDrive submitted for approval" });
-    x.autoRun = { at: nowTxt(), ok: true, message: clean ? "Passed - 100% match (auto-approved)" : "Failed - " + exc + " exception(s), sent to approver", files: [sample.name, ...ev.map(f => f.name)] };
+    x.autoRun = { at: nowTxt(), ok: true, result: clean ? "passed" : "failed", message: clean ? "Passed - 100% match (auto-approved)" : "Failed - " + exc + " exception(s), sent to approver", files: [sample.name, ...ev.map(f => f.name)], exceptions: exc };
+    pushHist(x, { result: x.autoRun.result, message: x.autoRun.message, files: x.autoRun.files, exceptions: exc, routed: clean ? "Auto-approved (skipped approver)" : "Sent to Control Approver" });
     events.push({ id: c.id, event: "Auto-run (OneDrive): " + (clean ? "PASSED, 100% match, auto-approved" : "FAILED, " + exc + " exception(s), sent to approver") + " | " + sample.name, time: nowTxt() });
   });
   return { clean, exc };
@@ -223,9 +225,14 @@ async function runAutoAll(opts) {
       if (!c.testingPrompt || !c.process) continue;
       try {
         const r = await autoOne(c, ctx, opts);
-        if (r.skipped) { sum.skipped++; mutate(c.id, x => { x.autoRun = { at: nowTxt(), ok: null, message: r.skipped }; }); logAuto(c.id, "skipped", r.skipped); }
+        if (r.skipped) {
+          sum.skipped++;
+          const same = /No new files/.test(r.skipped);
+          mutate(c.id, x => { if (same && x.autoRun && x.autoRun.result) x.autoRun.checkedAt = nowTxt(); else { x.autoRun = { at: nowTxt(), ok: null, result: "skipped", message: r.skipped }; pushHist(x, { result: "skipped", message: r.skipped }); } });
+          logAuto(c.id, "skipped", r.skipped);
+        }
         else { sum.tested++; r.clean ? sum.passed++ : sum.failed++; logAuto(c.id, r.clean ? "passed" : "failed", r.clean ? "100% match, auto-approved" : r.exc + " exception(s), sent to approver"); }
-      } catch (e) { sum.errors++; mutate(c.id, x => { x.autoRun = { at: nowTxt(), ok: false, message: e.message }; }); logAuto(c.id, "error", e.message); }
+      } catch (e) { sum.errors++; mutate(c.id, x => { x.autoRun = { at: nowTxt(), ok: false, result: "error", message: e.message }; pushHist(x, { result: "error", message: e.message }); }); logAuto(c.id, "error", e.message); }
     }
     autoLast = { ...autoLast, running: false, finishedAt: nowTxt(), summary: sum };
   } catch (e) { logAuto("-", "error", e.message); autoLast = { ...autoLast, running: false, finishedAt: nowTxt(), summary: sum, error: e.message }; }

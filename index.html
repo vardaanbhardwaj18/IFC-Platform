@@ -132,6 +132,7 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:var(--ink)!import
 <section id="approver" class="page"></section>
 <section id="manager" class="page"></section>
 <section id="cxo" class="page"></section>
+<section id="autoruns" class="page"></section>
 <section id="history" class="page"></section>
 <section id="admin-processes" class="page"></section>
 <section id="admin-rcm" class="page"></section>
@@ -179,7 +180,7 @@ window.addEventListener("unhandledrejection",ev=>{let r=ev&&ev.reason;toast("Err
 function status(s){let cls=s==="Passed"?"pass":s==="Pending Approval"?"pending":s==="Failed"?"fail":"info";return `<span class="pill ${cls}">${s}</span>`}
 function kpi(label,val,cls=""){return `<div class="card"><div class="label">${label}</div><div class="value ${cls}">${val}</div></div>`}
 const adminNav=[["admin-processes","Process Management"],["admin-rcm","RCM Upload"],["admin-controls","Controls"]];
-const titles={home:"IFC Dashboard",controls:"Control Library",execute:"Execute Control",approver:"Approver Queue",manager:"Control Manager Dashboard",cxo:"CXO Executive Dashboard",history:"Audit Trail","admin-processes":"Admin · Process Management","admin-rcm":"Admin · RCM Upload","admin-controls":"Admin · Controls"};
+const titles={home:"IFC Dashboard",autoruns:"Automated Runs",controls:"Control Library",execute:"Execute Control",approver:"Approver Queue",manager:"Control Manager Dashboard",cxo:"CXO Executive Dashboard",history:"Audit Trail","admin-processes":"Admin · Process Management","admin-rcm":"Admin · RCM Upload","admin-controls":"Admin · Controls"};
 function inAdmin(){return document.getElementById("role").value==="Admin"}
 function syncRole(){let r=document.getElementById("role");if(location.hash.startsWith("#/admin")&&r.value!=="Admin")r.value="Admin";else if(!location.hash.startsWith("#/admin")&&r.value==="Admin"&&curPage())r.value="Control Owner"}
 function curPage(){let h=location.hash.replace(/^#\//,"");return h&&document.getElementById(h)?h:null}
@@ -190,7 +191,7 @@ function renderRoleNav(){
   html=`<div class="nav-section">Admin</div>`+adminNav.map(x=>`<div class="nav ${x[0]===page?"active":""}" data-route="${x[0]}">${x[1]}</div>`).join("");
  } else {
   const nav={
-   "Control Owner":[["home","Dashboard"],["controls","Control Library"],["history","Audit Trail"]],
+   "Control Owner":[["home","Dashboard"],["controls","Control Library"],["autoruns","Automated Runs"],["history","Audit Trail"]],
    "Control Approver":[["home","Dashboard"],["approver","Approver Queue"]],
    "Control Manager":[["home","Dashboard"],["cxo","CXO Level View"]],
    "CXO":[["cxo","CXO Dashboard"]]
@@ -198,7 +199,7 @@ function renderRoleNav(){
   html=nav.map(x=>`<div class="nav ${x[0]===page?"active":""}" data-route="${x[0]}">${x[1]}</div>`).join("");
  }
  const IC=d=>`<span class="ico"><svg viewBox="0 0 24 24">${d}</svg></span>`;
- const ICONS={home:'<path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/>',controls:'<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/>',history:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',approver:'<circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/>',manager:'<path d="M5 20V10M12 20V4M19 20v-7"/>',cxo:'<path d="M12 3v9h9"/><path d="M20.5 15A9 9 0 1111 3.5"/>',"admin-processes":'<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>',"admin-rcm":'<path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 20h16"/>',"admin-controls":'<path d="M4 6h16M4 12h16M4 18h10"/>'};
+ const ICONS={home:'<path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/>',controls:'<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/>',autoruns:'<path d="M21 12a9 9 0 11-3-6.7"/><path d="M21 4v5h-5"/><path d="M12 8v4l3 2"/>',history:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',approver:'<circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/>',manager:'<path d="M5 20V10M12 20V4M19 20v-7"/>',cxo:'<path d="M12 3v9h9"/><path d="M20.5 15A9 9 0 1111 3.5"/>',"admin-processes":'<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>',"admin-rcm":'<path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 20h16"/>',"admin-controls":'<path d="M4 6h16M4 12h16M4 18h10"/>'};
  html=html.replace(/<div class="nav ?(active)?" data-route="([^"]+)">/g,(m,a,r)=>m+IC(ICONS[r]||ICONS.home));
  document.getElementById("roleNav").innerHTML=html;
  document.getElementById("roleAvatar").textContent=r.split(" ").map(w=>w[0]).join("").slice(0,2).toUpperCase();
@@ -211,6 +212,7 @@ function go(page){
  showPage(page);
 }
 function showPage(page){
+ if(page==="autoruns")setTimeout(renderAutoRuns,0);
  document.querySelectorAll(".page").forEach(x=>x.classList.remove("active"));
  document.getElementById(page).classList.add("active");
  document.getElementById("pageTitle").textContent=titles[page]||"";
@@ -347,7 +349,7 @@ function renderHome(){let r=document.getElementById("role").value;if(r==="Contro
 /* ---- Automated runs (OneDrive) + background sync ---- */
 async function pollSync(){if(!/^https?:/.test(location.protocol)||_pushT)return;try{let r=await fetch("/api/state");if(!r.ok)return;let st=await r.json(),ch=false;["aglius_controls","aglius_events"].forEach(k=>{if(st[k]&&st[k]!==localStorage.getItem(k)){localStorage.setItem(k,st[k]);ch=true}});if(ch&&!document.querySelector(".modal-bg.show")){controls=load();events=JSON.parse(localStorage.getItem("aglius_events")||"[]");renderAll()}}catch(e){}}
 setInterval(pollSync,30000);
-function autoPanel(){return `<div class="panel" id="autoPanel"><div class="toolbar"><div><h3>Automated Runs (OneDrive)</h3><span class="muted" id="autoSub">Checking…</span></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" onclick="runAutoNow(false)">Run Auto-Test Now</button><button class="btn secondary" onclick="runAutoNow(true)" title="Re-test even if the files have not changed">Force re-run</button></div></div><div id="autoBody"></div></div>`}
+function autoPanel(){return `<div class="panel" id="autoPanel"><div class="toolbar"><div><h3>Automated Runs (OneDrive)</h3><span class="muted" id="autoSub">Checking…</span></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" onclick="runAutoNow(false)">Run Auto-Test Now</button><button class="btn secondary" onclick="runAutoNow(true)" title="Re-test even if the files have not changed">Force re-run</button><button class="btn secondary" onclick="go('autoruns')">Full details →</button></div></div><div id="autoBody"></div></div>`}
 async function loadAuto(){let sub=document.getElementById("autoSub"),body=document.getElementById("autoBody");if(!sub||!body)return false;
  try{let r=await fetch("/api/auto/status");if(!r.ok)throw new Error("status "+r.status);let j=await r.json();
   let msg=!j.configured?"<b style='color:#b2433b'>Not set up:</b> add ONEDRIVE_LINK in Render → Environment.":j.running?"<b>Running now…</b> files are being read and tested.":j.last?"Last run: "+esc(j.last.finishedAt||j.last.startedAt)+" ("+esc(j.last.trigger||"")+")"+(j.last.summary?" — tested "+j.last.summary.tested+", passed "+j.last.summary.passed+", failed "+j.last.summary.failed+", skipped "+j.last.summary.skipped+", errors "+j.last.summary.errors:"")+(j.last.error?" — <b style='color:#b2433b'>"+esc(j.last.error)+"</b>":""):"No automated run yet since the server started.";
@@ -356,7 +358,31 @@ async function loadAuto(){let sub=document.getElementById("autoSub"),body=docume
   body.innerHTML=j.log&&j.log.length?`<div style="overflow-x:auto;max-height:260px;overflow-y:auto"><table class="table"><tr><th>Time</th><th>Control</th><th>Result</th><th>Details</th></tr>${j.log.slice(0,15).map(x=>`<tr><td class="muted" style="font-size:12px;white-space:nowrap">${esc(x.at)}</td><td><b>${esc(x.control)}</b></td><td><span class="pill ${cls[x.result]||"info"}">${esc(x.result)}</span></td><td style="white-space:normal">${esc(x.message)}</td></tr>`).join("")}</table></div>`:'<div class="muted">Files are picked from OneDrive: folder per process, then per control, with Sample and Evidence files. Click "Run Auto-Test Now" to test.</div>';
   return j.running}catch(e){sub.textContent="Automation status unavailable (run the app through the server).";return false}}
 async function runAutoNow(force){try{let r=await fetch("/api/auto/run"+(force?"?force=1":""));let j=await r.json();if(!r.ok)throw new Error(j.error||"failed");toast(j.running?"An automated run is already in progress":"Automated run started")}catch(e){return toast("Could not start the automated run: "+e.message,true)}
- let n=0,t=setInterval(async()=>{n++;let running=await loadAuto();if(!running||n>100){clearInterval(t);pollSync()}},3000);setTimeout(loadAuto,800)}
+ let n=0,t=setInterval(async()=>{n++;let running=await autoTick();if(!running||n>100){clearInterval(t);await pollSync();if(location.hash==="#/autoruns")renderAutoRuns()}},3000);setTimeout(autoTick,800)}
+async function autoTick(){return location.hash==="#/autoruns"?await renderAutoRuns():await loadAuto()}
+const AR_CLS={passed:"pass",failed:"fail",error:"fail",skipped:"info"};
+function arPill(r){return `<span class="pill ${AR_CLS[r]||"info"}">${esc(r||"—")}</span>`}
+async function renderAutoRuns(){let el=document.getElementById("autoruns");if(!el)return false;
+ let j=null;try{let r=await fetch("/api/auto/status");if(r.ok)j=await r.json()}catch(e){}
+ let el2=document.getElementById("autoruns");if(!el2||!el2.classList.contains("active")&&location.hash!=="#/autoruns")return !!(j&&j.running);
+ let eligible=controls.filter(c=>c.testingPrompt&&c.process),list=controls.filter(c=>c.autoRun),cnt=r=>list.filter(c=>c.autoRun.result===r).length;
+ let status=!j?'<span class="muted">Automation status is unavailable. Open the app through the server.</span>':!j.configured?"<b style='color:#b2433b'>Not set up:</b> add ONEDRIVE_LINK in Render → Environment.":j.running?"<b>Running now…</b> files are being read from OneDrive and tested.":j.last?"Last run <b>"+esc(j.last.finishedAt||j.last.startedAt)+"</b> ("+esc(j.last.trigger||"")+")"+(j.last.error?" — <b style='color:#b2433b'>"+esc(j.last.error)+"</b>":""):"No automated run yet since the server started.";
+ let tile=(l,v,s,c)=>`<div class="dx-tile" style="--c:${c};cursor:default"><div class="dx-l">${l}</div><div class="dx-v">${v}</div><div class="dx-s">${s||"&nbsp;"}</div></div>`;
+ let rows=list.slice().sort((a,b)=>String(b.autoRun.at).localeCompare(String(a.autoRun.at))).map(c=>{let i=controls.indexOf(c),a=c.autoRun;return `<tr><td><b>${esc(c.id)}</b></td><td><span class="tag">${esc(c.process)}</span></td><td style="white-space:nowrap">${esc(a.at)}${a.checkedAt?`<div class="muted" style="font-size:11px">checked ${esc(a.checkedAt)}</div>`:""}</td><td>${arPill(a.result)}</td><td style="white-space:normal;min-width:200px">${esc(a.message)}${a.files?`<div class="muted" style="font-size:11px">${a.files.map(f=>"📎 "+esc(f)).join("<br>")}</div>`:""}</td><td>${a.result==="passed"||a.result==="failed"?(a.exceptions||0):"—"}</td><td>${c.approval&&c.lastRun&&c.lastRun.auto?apvPill(c.approval.status):"—"}</td><td style="white-space:nowrap"><button class="btn secondary" style="padding:4px 9px;font-size:11px" onclick="openAutoDetail(${i})">Details</button>${c.lastRun&&c.lastRun.auto?` <button class="btn primary" style="padding:4px 9px;font-size:11px" onclick="openFlow(${i},true)">View Result</button>`:""}</td></tr>`}).join("");
+ el.innerHTML=`<div class="dx-hero"><div><h2>Automated Runs</h2><p>Touchless testing: files are picked from OneDrive and every control is tested without any upload or click.</p></div><div class="dx-ring"><b>${list.length}</b><span>of ${eligible.length} controls</span></div></div>
+ <div class="panel"><div class="toolbar"><div><h3>Run Status</h3><span class="muted">${status}${j&&j.dailyAt?" · daily at "+esc(j.dailyAt)+" UTC":""}</span></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" onclick="runAutoNow(false)">Run Auto-Test Now</button><button class="btn secondary" onclick="runAutoNow(true)" title="Re-test even if the files have not changed">Force re-run</button></div></div>
+ <div class="muted" style="font-size:12px">OneDrive layout: <b>Process folder → Control ID folder → Sample / Evidence files</b>. The newest sample file and up to 5 newest evidence files are used. A 100% match is auto-approved; any exception goes to the Control Approver.</div></div>
+ <div class="dx-tiles" style="grid-template-columns:repeat(5,1fr)">${tile("Auto-tested",list.length,"of "+eligible.length+" controls","#16294a")}${tile("Passed",cnt("passed"),"auto-approved","#2c7a58")}${tile("Failed",cnt("failed"),"sent to approver","#b2433b")}${tile("Skipped",cnt("skipped"),"no folder / files","#a67c2e")}${tile("Errors",cnt("error"),"needs attention","#8e342d")}</div>
+ <div class="panel"><h3>Control-wise Automated Results</h3>${rows?`<div style="overflow-x:auto"><table class="table"><tr><th>Control</th><th>Process</th><th>Last Auto-Run</th><th>Result</th><th>What happened / Files used</th><th>Exceptions</th><th>Approver Status</th><th></th></tr>${rows}</table></div>`:'<div class="empty">No control has been auto-run yet. Click "Run Auto-Test Now".</div>'}</div>
+ <div class="panel"><h3>Run Log — Everything That Happened</h3>${j&&j.log&&j.log.length?`<div style="overflow-x:auto;max-height:340px;overflow-y:auto"><table class="table"><tr><th>Time</th><th>Control</th><th>Result</th><th>Details</th></tr>${j.log.map(x=>`<tr><td class="muted" style="font-size:12px;white-space:nowrap">${esc(x.at)}</td><td><b>${esc(x.control)}</b></td><td>${arPill(x.result)}</td><td style="white-space:normal">${esc(x.message)}</td></tr>`).join("")}</table></div>`:'<div class="empty">No log entries yet.</div>'}</div>`;
+ return !!(j&&j.running)}
+function openAutoDetail(i){let c=controls[i];if(!c)return;let a=c.autoRun||{},h=(c.autoHistory||[]).slice().reverse();
+ document.getElementById("procTitle").textContent="Automated run details · "+c.id;
+ document.getElementById("procBody").innerHTML=`<div class="result ${a.result==="passed"?"ok":a.result==="failed"||a.result==="error"?"bad":"warn"}"><h4>Latest: ${esc(a.result||"—")} · ${esc(a.at||"")}</h4><div>${esc(a.message||"")}</div>${a.files?`<div class="muted" style="margin-top:6px">Files used: ${a.files.map(f=>"📎 "+esc(f)).join(" · ")}</div>`:""}</div>
+ <div style="margin:12px 0"><b>Process:</b> ${esc(c.process)} &nbsp; <b>Approver status:</b> ${c.approval?apvPill(c.approval.status):"—"} ${c.lastRun&&c.lastRun.auto?`&nbsp; <button class="btn primary" style="padding:4px 10px;font-size:12px" onclick="openFlow(${i},true)">View full result &amp; export CSV</button>`:""}</div>
+ <h4 style="margin:14px 0 6px">Run history (latest first)</h4>${h.length?`<div style="overflow-x:auto"><table class="table"><tr><th>When</th><th>Result</th><th>What happened</th><th>Files</th><th>Routed to</th></tr>${h.map(x=>`<tr><td style="white-space:nowrap">${esc(x.at)}</td><td>${arPill(x.result)}</td><td style="white-space:normal">${esc(x.message)}</td><td class="muted" style="font-size:12px">${(x.files||[]).map(f=>"📎 "+esc(f)).join("<br>")||"—"}</td><td>${esc(x.routed||"—")}</td></tr>`).join("")}</table></div>`:'<div class="empty">No history yet.</div>'}
+ ${approvalLogHtml(c)}`;
+ document.getElementById("procBg").classList.add("show")}
 function renderHomeLegacy(){
  let c=counts();
  let procs=getProcs();
