@@ -116,7 +116,7 @@ let autoRunning = false, autoLast = null, autoLog = [];
 try { autoLog = JSON.parse(fs.readFileSync(AUTO_LOG_FILE, "utf8")); } catch (e) {}
 const nm = s => String(s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
 const nowTxt = () => new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata" });
-function logAuto(control, result, message) { autoLog.push({ at: nowTxt(), control, result, message: String(message).slice(0, 300) }); autoLog = autoLog.slice(-200); try { fs.writeFileSync(AUTO_LOG_FILE, JSON.stringify(autoLog)); } catch (e) {} }
+function logAuto(control, result, message) { const lm = String(message).slice(0, 300), lp = autoLog[autoLog.length - 1]; if (lp && lp.control === control && lp.result === result && lp.message === lm) return; autoLog.push({ at: nowTxt(), control, result, message: String(message).slice(0, 300) }); autoLog = autoLog.slice(-200); try { fs.writeFileSync(AUTO_LOG_FILE, JSON.stringify(autoLog)); } catch (e) {} }
 
 // ---- Microsoft sign-in (OAuth) and Graph ----
 const MS_ID = process.env.MS_CLIENT_ID || "", MS_SECRET = process.env.MS_CLIENT_SECRET || "";
@@ -254,14 +254,19 @@ async function autoOne(c, ctx, opts) {
   if (!sFiles.length) return { skipped: "No Excel/CSV file found in the Sample folder" };
   const eFiles = eAll.filter(x => okEv(x.name)), eIgnored = eAll.filter(x => !okEv(x.name)).map(x => x.name);
   if (!eFiles.length) return { skipped: "No usable evidence file (Excel, CSV, PDF, image or text) in the Evidence folder" };
-  const usedS = sFiles.slice(0, 10), usedE = eFiles.slice(0, 10);
-  const sig = [...usedS, ...usedE].map(x => x.name + "|" + x.lastModifiedDateTime + "|" + x.size).join(";");
-  if (!opts.force && c.autoSig === sig) return { skipped: "No new files since the last auto-run" };
-  // sample: read every file; files with the same columns are joined into one table
-  const tabs = []; for (const f of usedS) tabs.push(toTable(f.name, await odGet(f)));
-  const sample = { name: tabs.map(t => t.name).join(" + "), headers: tabs[0].headers, rows: [...tabs[0].rows] }, extra = [];
-  tabs.slice(1).forEach(t => { if (t.headers.map(nm).join("|") === sample.headers.map(nm).join("|")) sample.rows.push(...t.rows); else extra.push(t); });
-  // evidence: tables are parsed here; PDFs and images are attached for the AI to read directly
+  const usedE = eFiles.slice(0, 10);
+  const created = x => String(x.createdDateTime || x.lastModifiedDateTime || "");
+  const NONEW = "No new files since the last auto-run";
+  // A control tested before this version: remember the Sample files already there, do not re-test them.
+  if (!c.autoDone && c.autoSig && !opts.force) { mutate(c.id, x => { x.autoDone = {}; sFiles.forEach(f => { x.autoDone[f.id] = created(f); }); }); return { skipped: NONEW }; }
+  const done = c.autoDone || {}, fail = c.autoFail || {}, nowMs = Date.now();
+  let todo = opts.force
+    ? [sFiles.slice().sort((p, q) => created(q).localeCompare(created(p)))[0]]
+    : sFiles.filter(f => !done[f.id] && !(fail[f.id] && nowMs - fail[f.id] < 10 * 60 * 1000));
+  todo.sort((p, q) => created(p).localeCompare(created(q)));   // oldest new file first
+  todo = todo.slice(0, 5);                                       // max 5 new files per cycle (protects the free AI limit); the rest go next cycle
+  if (!todo.length) return { skipped: NONEW };
+  // evidence: tables are parsed here; PDFs and images are attached for the AI to read directly (read once, used for every new sample file)
   const evid = []; let inlineBytes = 0;
   for (const f of usedE) {
     const e = ext(f.name), buf = await odGet(f);
@@ -269,25 +274,38 @@ async function autoOne(c, ctx, opts) {
     else if (e === "txt") evid.push({ name: f.name, text: buf.toString("utf8") });
     else { inlineBytes += buf.length; if (inlineBytes > 15 * 1024 * 1024) { eIgnored.push(f.name + " (too large)"); continue; } evid.push({ name: f.name, inline: { mime: MIMES[e], data: buf.toString("base64") } }); }
   }
-  const j = await runAI({ prompt: c.testingPrompt, control: c.raw || { "Control ID": c.id, Risk: c.risk }, sample, extraSamples: extra, evidence: evid });
-  const names = [...usedS.map(x => x.name), ...usedE.map(x => x.name)];
-  const run = { at: nowTxt(), mode: "llm", model: MODEL, prompt: c.testingPrompt, sampleName: sample.name, evidenceNames: usedE.map(x => x.name), ai: j, total: (j.records || []).length, matched: 0, exceptions: (j.exceptions || []).length, rows: [], auto: true, source: "OneDrive" };
-  const clean = isCleanRun(run), exc = clean ? 0 : excCount(run);
   const ign = [...sIgnored, ...eIgnored];
-  mutate(c.id, (x, events) => {
-    x.lastRun = run; x.status = clean ? "Passed" : "Pending Approval"; x.exceptions = exc; x.autoSig = sig;
-    x.approval = clean ? { status: "Auto-Approved", note: "100% match - no exceptions found. Approver review not required.", by: "System (auto-run)", at: nowTxt() } : { status: "Pending Approval", note: "", by: "", at: nowTxt() };
-    (x.approvalLog = x.approvalLog || []).push({ ...x.approval, note: clean ? x.approval.note : "Automated run from OneDrive submitted for approval" });
-    x.autoRun = { at: nowTxt(), ok: true, result: clean ? "passed" : "failed", message: (clean ? "Passed - 100% match (auto-approved)" : "Failed - " + exc + " exception(s), sent to approver") + (ign.length ? ". Ignored unsupported file(s): " + ign.join(", ") : ""), files: names, exceptions: exc };
-    pushHist(x, { result: x.autoRun.result, message: x.autoRun.message, files: names, exceptions: exc, routed: clean ? "Auto-approved (skipped approver)" : "Sent to Control Approver" });
-    events.push({ id: c.id, event: "Auto-run (OneDrive): " + (clean ? "PASSED, 100% match, auto-approved" : "FAILED, " + exc + " exception(s), sent to approver") + " | " + names.length + " file(s)", time: nowTxt() });
-  });
-  return { clean, exc };
+  let n = 0, passedN = 0, failedN = 0, lastExc = 0, lastClean = false;
+  for (const f of todo) {
+    try {
+      const sample = toTable(f.name, await odGet(f));
+      const j = await runAI({ prompt: c.testingPrompt, control: c.raw || { "Control ID": c.id, Risk: c.risk }, sample, extraSamples: [], evidence: evid });
+      const names = [f.name, ...usedE.map(x => x.name)];
+      const run = { at: nowTxt(), mode: "llm", model: MODEL, prompt: c.testingPrompt, sampleName: sample.name, evidenceNames: usedE.map(x => x.name), ai: j, total: (j.records || []).length, matched: 0, exceptions: (j.exceptions || []).length, rows: [], auto: true, source: "OneDrive" };
+      const clean = isCleanRun(run), exc = clean ? 0 : excCount(run);
+      mutate(c.id, (x, events) => {
+        (x.autoDone = x.autoDone || {})[f.id] = created(f); if (x.autoFail) delete x.autoFail[f.id];
+        x.lastRun = run; x.status = clean ? "Passed" : "Pending Approval"; x.exceptions = exc;
+        x.approval = clean ? { status: "Auto-Approved", note: "100% match - no exceptions found. Approver review not required.", by: "System (auto-run)", at: nowTxt() } : { status: "Pending Approval", note: "", by: "", at: nowTxt() };
+        (x.approvalLog = x.approvalLog || []).push({ ...x.approval, note: clean ? x.approval.note : "Automated run from OneDrive submitted for approval (" + f.name + ")" });
+        x.autoRun = { at: nowTxt(), ok: true, result: clean ? "passed" : "failed", message: "New sample file " + f.name + ": " + (clean ? "Passed - 100% match (auto-approved)" : "Failed - " + exc + " exception(s), sent to approver") + (ign.length ? ". Ignored unsupported file(s): " + ign.join(", ") : ""), files: names, exceptions: exc };
+        pushHist(x, { result: x.autoRun.result, message: x.autoRun.message, files: names, exceptions: exc, routed: clean ? "Auto-approved (skipped approver)" : "Sent to Control Approver" });
+        events.push({ id: c.id, event: "Auto-run (OneDrive, file " + f.name + "): " + (clean ? "PASSED, 100% match, auto-approved" : "FAILED, " + exc + " exception(s), sent to approver") + " | " + names.length + " file(s)", time: nowTxt() });
+      });
+      n++; clean ? passedN++ : failedN++; lastExc = exc; lastClean = clean;
+    } catch (err) {
+      mutate(c.id, x => { (x.autoFail = x.autoFail || {})[f.id] = Date.now(); });   // retry this file after 10 minutes
+      if (!n) throw err;
+      break;
+    }
+  }
+  return { clean: lastClean, exc: lastExc, n, passedN, failedN };
 }
 async function runAutoAll(opts) {
   opts = opts || {};
   if (autoRunning) return; autoRunning = true;
   const sum = { tested: 0, passed: 0, failed: 0, skipped: 0, errors: 0 };
+  const prevLast = autoLast;
   autoLast = { startedAt: nowTxt(), running: true, trigger: opts.trigger || "manual" };
   try {
     if (!API_KEY) throw new Error("GEMINI_API_KEY is not set on the server.");
@@ -301,19 +319,22 @@ async function runAutoAll(opts) {
         const r = await autoOne(c, ctx, opts);
         if (r.skipped) {
           sum.skipped++;
-          const same = /No new files/.test(r.skipped);
+          const same = /No new files/.test(r.skipped) || (c.autoRun && c.autoRun.result === "skipped" && c.autoRun.message === r.skipped);
           mutate(c.id, x => { if (same && x.autoRun && x.autoRun.result) x.autoRun.checkedAt = nowTxt(); else { x.autoRun = { at: nowTxt(), ok: null, result: "skipped", message: r.skipped }; pushHist(x, { result: "skipped", message: r.skipped }); } });
           logAuto(c.id, "skipped", r.skipped);
         }
-        else { sum.tested++; r.clean ? sum.passed++ : sum.failed++; logAuto(c.id, r.clean ? "passed" : "failed", r.clean ? "100% match, auto-approved" : r.exc + " exception(s), sent to approver"); }
-      } catch (e) { sum.errors++; mutate(c.id, x => { x.autoRun = { at: nowTxt(), ok: false, result: "error", message: e.message }; pushHist(x, { result: "error", message: e.message }); }); logAuto(c.id, "error", e.message); }
+        else { sum.tested += r.n; sum.passed += r.passedN; sum.failed += r.failedN; logAuto(c.id, r.clean ? "passed" : "failed", r.n + " new file(s) tested. Latest: " + (r.clean ? "100% match, auto-approved" : r.exc + " exception(s), sent to approver")); }
+      } catch (e) { sum.errors++; if (c.autoRun && c.autoRun.result === "error" && c.autoRun.message === e.message) { mutate(c.id, x => { x.autoRun.checkedAt = nowTxt(); }); continue; } mutate(c.id, x => { x.autoRun = { at: nowTxt(), ok: false, result: "error", message: e.message }; pushHist(x, { result: "error", message: e.message }); }); logAuto(c.id, "error", e.message); }
     }
-    autoLast = { ...autoLast, running: false, finishedAt: nowTxt(), summary: sum };
+    autoLast = (opts.trigger === "auto-watch" && !sum.tested && !sum.errors && prevLast) ? prevLast : { ...autoLast, running: false, finishedAt: nowTxt(), summary: sum };
   } catch (e) { logAuto("-", "error", e.message); autoLast = { ...autoLast, running: false, finishedAt: nowTxt(), summary: sum, error: e.message }; }
   autoRunning = false;
 }
 let _dailyDone = "";
 if (AUTO_DAILY_AT) setInterval(() => { const d = new Date(), hm = d.toISOString().slice(11, 16), day = d.toISOString().slice(0, 10); if (hm === AUTO_DAILY_AT && _dailyDone !== day) { _dailyDone = day; runAutoAll({ trigger: "daily timer" }).catch(() => {}); } }, 30000);
+// Watcher: every AUTO_POLL_SECONDS (default 60) look for NEW sample files in OneDrive and test only those. Set to 0 to turn off.
+const AUTO_POLL_S = Number(process.env.AUTO_POLL_SECONDS || 60);
+if (AUTO_POLL_S > 0) setInterval(() => { if (autoRunning || !MS_ID || !MS_SECRET || !msRefresh || !API_KEY) return; runAutoAll({ trigger: "auto-watch" }).catch(() => {}); }, AUTO_POLL_S * 1000);
 async function autoBrowse() {
   const root = await odList([]), tree = [];
   for (const d of root.filter(x => x.folder)) { const kids = await odList([d.name]); tree.push({ folder: d.name, children: kids.map(k => (k.folder ? "[folder] " : "") + k.name) }); }
