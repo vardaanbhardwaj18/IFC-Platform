@@ -141,6 +141,7 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:var(--ink)!import
 <section id="cxo" class="page"></section>
 <section id="autoruns" class="page"></section>
 <section id="history" class="page"></section>
+<section id="admin-dash" class="page"></section>
 <section id="admin-processes" class="page"></section>
 <section id="admin-rcm" class="page"></section>
 <section id="admin-controls" class="page"></section>
@@ -186,8 +187,9 @@ window.addEventListener("error",ev=>{if(ev&&ev.message&&!/ResizeObserver/i.test(
 window.addEventListener("unhandledrejection",ev=>{let r=ev&&ev.reason;toast("Error: "+((r&&r.message)||r||"Something went wrong"),true)});
 function status(s){let cls=s==="Passed"?"pass":s==="Pending Approval"?"pending":s==="Failed"?"fail":"info";return `<span class="pill ${cls}">${s}</span>`}
 function kpi(label,val,cls=""){return `<div class="card"><div class="label">${label}</div><div class="value ${cls}">${val}</div></div>`}
-const adminNav=[["admin-processes","Process Management"],["admin-rcm","RCM Upload"],["admin-controls","Controls"]];
-const titles={home:"IFC Dashboard",autoruns:"Automated Runs",controls:"Control Library",execute:"Execute Control",approver:"Approver Queue",manager:"Control Manager Dashboard",cxo:"CXO Executive Dashboard",history:"Audit Trail","admin-processes":"Admin · Process Management","admin-rcm":"Admin · RCM Upload","admin-controls":"Admin · Controls"};
+const adminNav=[["admin-dash","Dashboard"],["admin-processes","Process Management"],["admin-rcm","RCM Upload"],["admin-controls","Controls"]];
+const titles={home:"IFC Dashboard",autoruns:"Automated Runs",controls:"Control Library",execute:"Execute Control",approver:"Approver Queue",manager:"Control Manager Dashboard",cxo:"CXO Executive Dashboard",history:"Audit Trail","admin-dash":"Admin · Dashboard","admin-processes":"Admin · Process Management","admin-rcm":"Admin · RCM Upload","admin-controls":"Admin · Controls"};
+function landing(){let r=document.getElementById("role").value;return r==="Admin"?"admin-dash":r==="CXO"?"cxo":"home"}
 function inAdmin(){return document.getElementById("role").value==="Admin"}
 function syncRole(){let r=document.getElementById("role");if(location.hash.startsWith("#/admin")&&r.value!=="Admin")r.value="Admin";else if(!location.hash.startsWith("#/admin")&&r.value==="Admin"&&curPage())r.value="Control Owner"}
 function curPage(){let h=location.hash.replace(/^#\//,"");return h&&document.getElementById(h)?h:null}
@@ -205,7 +207,7 @@ function renderRoleNav(){
   html=nav.map(x=>`<div class="nav ${x[0]===page?"active":""}" data-route="${x[0]}">${x[1]}</div>`).join("");
  }
  const IC=d=>`<span class="ico"><svg viewBox="0 0 24 24">${d}</svg></span>`;
- const ICONS={home:'<path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/>',controls:'<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/>',autoruns:'<path d="M21 12a9 9 0 11-3-6.7"/><path d="M21 4v5h-5"/><path d="M12 8v4l3 2"/>',history:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',approver:'<circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/>',manager:'<path d="M5 20V10M12 20V4M19 20v-7"/>',cxo:'<path d="M12 3v9h9"/><path d="M20.5 15A9 9 0 1111 3.5"/>',"admin-processes":'<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>',"admin-rcm":'<path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 20h16"/>',"admin-controls":'<path d="M4 6h16M4 12h16M4 18h10"/>'};
+ const ICONS={home:'<path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/>',controls:'<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/>',autoruns:'<path d="M21 12a9 9 0 11-3-6.7"/><path d="M21 4v5h-5"/><path d="M12 8v4l3 2"/>',history:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',approver:'<circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/>',manager:'<path d="M5 20V10M12 20V4M19 20v-7"/>',cxo:'<path d="M12 3v9h9"/><path d="M20.5 15A9 9 0 1111 3.5"/>',"admin-dash":'<path d="M5 20V10M12 20V4M19 20v-7"/>',"admin-processes":'<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>',"admin-rcm":'<path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 20h16"/>',"admin-controls":'<path d="M4 6h16M4 12h16M4 18h10"/>'};
  html=html.replace(/<div class="nav ?(active)?" data-route="([^"]+)">/g,(m,a,r)=>m+IC(ICONS[r]||ICONS.home));
  document.getElementById("roleNav").innerHTML=html;
  document.getElementById("roleAvatar").textContent=r.split(" ").map(w=>w[0]).join("").slice(0,2).toUpperCase();
@@ -224,8 +226,8 @@ function showPage(page){
  document.getElementById("pageTitle").textContent=titles[page]||"";
  renderRoleNav();
 }
-window.addEventListener("hashchange",()=>{syncRole();showPage(curPage()||(inAdmin()?"admin-processes":"home"))});
-document.getElementById("role").onchange=e=>{let r=e.target.value;renderRoleNav();renderHome();if(r==="Admin")go("admin-processes");else if(r==="Control Approver")go("approver");else if(r==="CXO")go("cxo");else go("home")};
+window.addEventListener("hashchange",()=>{syncRole();showPage(curPage()||landing())});
+document.getElementById("role").onchange=e=>{let r=e.target.value;renderRoleNav();renderHome();go(landing())};
 function addEvent(id,event){events.push({id,event,time:new Date().toLocaleString()});save()}
 function counts(){return{total:controls.length,passed:controls.filter(x=>x.status==="Passed").length,exc:controls.reduce((a,x)=>a+x.exceptions,0),queue:controls.filter(x=>x.status==="Pending Approval").length,executed:controls.filter(x=>x.status!=="Pending").length}}
 function closeProcResults(){document.getElementById("procBg").classList.remove("show")}
@@ -506,6 +508,29 @@ function renderCxo(){
  `<div class="dx-grid"><div class="panel"><h3>Exceptions by Process</h3><div class="muted" style="margin:-6px 0 12px">Click a bar to focus the whole dashboard</div>${excBars}</div><div class="panel"><h3>Top Exceptions</h3>${top}</div></div>`+
  `<div class="panel"><h3>Process-wise Performance</h3><div class="muted" style="margin:-6px 0 12px">Click a row to focus, click again to reset</div><div style="overflow-x:auto"><table class="table"><tr><th>Process</th><th>Controls</th><th>Passed</th><th>Failed</th><th>Not Started</th><th>Exceptions</th><th>Awaiting</th><th>Pass Rate</th><th></th></tr>${ptab}</table></div></div>`+
  `<div class="dx-grid"><div class="panel"><h3>Key Insights</h3>${ins.map(x=>`<div class="dx-ins">${esc(x)}</div>`).join("")}</div><div class="panel"><h3>Recent Activity</h3>${dxFeed(e=>ids.has(e.id),10)}</div></div>`}
+let adF="all";
+function adSet(v){adF=v;renderAdminDash()}
+function adSetI(i){let p=getProcs()[i];if(p)adSet(adF===p?"all":p)}
+function adL(){return adF==="all"?controls:controls.filter(c=>c.process===adF)}
+function adOpen(k){let L=adL(),T={all:["All Controls",L],np:["Controls Missing a Testing Prompt",L.filter(c=>!c.testingPrompt)],wp:["Controls with a Testing Prompt",L.filter(c=>c.testingPrompt)],ex:["Executed Controls",L.filter(c=>c.lastRun)],Passed:["Passed Controls",L.filter(c=>cState(c)==="Passed")],Failed:["Failed Controls",L.filter(c=>cState(c)==="Failed")],ns:["Not Started Controls",L.filter(c=>cState(c)==="Not Started")]},d=T[k];if(d)openList(d[0]+(adF==="all"?"":" · "+adF),d[1])}
+function adDist(L,re,title){let k=null;for(let c of L){k=Object.keys(rawOf(c)).find(x=>re.test(x));if(k)break}if(!k)return"";let m={};L.forEach(c=>{let v=String(rawOf(c)[k]==null?"":rawOf(c)[k]).trim()||"Not specified";m[v]=(m[v]||0)+1});let e=Object.entries(m).sort((a,b)=>b[1]-a[1]).slice(0,7),mx=Math.max(1,...e.map(x=>x[1]));
+ return `<div class="panel"><h3>${esc(title||k)}</h3>${e.map(x=>`<div style="display:grid;grid-template-columns:120px 1fr 30px;gap:10px;align-items:center;margin:9px 0;font-size:12px"><div style="text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(x[0])}">${esc(x[0])}</div><div style="background:#e9e5d9;height:18px"><div class="bar-fill" style="width:${x[1]/mx*100}%;min-width:4px;height:100%;background:#16294a!important"></div></div><b>${x[1]}</b></div>`).join("")}</div>`}
+function renderAdminDash(){let el=document.getElementById("admin-dash");if(!el)return;
+ let ps=getProcs();if(adF!=="all"&&!ps.includes(adF))adF="all";
+ let L=adL(),files=getRcmFiles(),nf=new Set(files.map(f=>f.fileName)).size,wp=L.filter(c=>c.testingPrompt).length,np=L.length-wp,ex=L.filter(c=>c.lastRun).length,st={Passed:0,Failed:0,"Not Started":0};L.forEach(c=>st[cState(c)]++);
+ let cov=pctOf(wp,L.length),tile=(l,v,s,c,act)=>dxTile(l,v,s,c,"x").replace("kpiList('x')",act);
+ let rows=ps.map((p,i)=>{let l=controls.filter(c=>c.process===p);return{p,i,n:l.length,wp:l.filter(c=>c.testingPrompt).length}}),mx=Math.max(1,...rows.map(r=>r.n));
+ let sel=`<select onchange="adSet(this.value)" style="padding:8px 10px;border:1px solid var(--line);border-radius:6px;font-weight:600"><option value="all">All processes</option>${ps.map(p=>`<option value="${esc(p)}"${p===adF?" selected":""}>${esc(p)}</option>`).join("")}</select>`;
+ let bars=rows.length?rows.map(r=>`<div class="dx-proc" onclick="adSetI(${r.i})" title="Click to focus on ${esc(r.p)}" style="${r.p===adF?"background:#f2f0ea":""}"><div class="dx-pn"><b>${esc(r.p)}</b><span class="muted">${r.n} control(s) · ${r.wp} with prompt</span></div><div class="dx-stack"><span style="width:${r.wp/mx*100}%;background:#1f6f78"></span><span style="width:${(r.n-r.wp)/mx*100}%;background:#cdc8b8"></span></div><b class="dx-pr">${r.n}</b></div>`).join(""):'<div class="empty">No processes yet.</div>';
+
+ let ft=files.slice().reverse().slice(0,8).map(f=>`<tr><td>📎 ${esc(f.fileName)}</td><td><span class="tag">${esc(f.process)}</span></td><td>${f.count}</td><td class="muted">${esc(f.uploadedAt||"")}</td></tr>`).join("");
+ let empty=rows.filter(r=>!r.n).map(r=>r.p),miss=L.filter(c=>!c.testingPrompt).slice(0,8);
+ el.innerHTML=`<div class="cx-head"><div><h2>Admin Overview</h2><span>${adF==="all"?"All processes":esc(adF)}</span></div><span style="display:flex;gap:8px">${sel}</span></div>`+
+ dxHero("Control Library Health",nf+" RCM file(s) · "+ps.length+" process(es) · "+controls.length+" control(s)",cov,"prompt coverage")+
+ `<div class="dx-tiles">${tile("RCM Files",nf,files.length+" upload(s)","#16294a","go('admin-rcm')")}${tile("Processes",ps.length,"click to manage","#1f6f78","go('admin-processes')")}${tile("Controls",L.length,"click to list","#2c7a58","adOpen('all')")}${tile("Prompts Ready",wp,cov+"%","#a67c2e","adOpen('wp')")}${tile("Missing Prompt",np,np?"needs attention":"all set","#b2433b","adOpen('np')")}${tile("Executed",ex,pctOf(ex,L.length)+"% of controls","#8e342d","adOpen('ex')")}</div>`+
+ `<div class="dx-grid"><div class="panel"><h3>Controls by Process</h3><div class="muted" style="margin:-6px 0 10px"><i style="display:inline-block;width:9px;height:9px;background:#1f6f78"></i> with prompt &nbsp; <i style="display:inline-block;width:9px;height:9px;background:#cdc8b8"></i> missing</div>${bars}</div><div class="panel"><h3>Testing Prompt Coverage</h3>${dxDonut([["With prompt",wp,"#1f6f78"],["Missing",np,"#cdc8b8"]],L.length,L.length?cov+"%":"—","covered")}<h3 style="margin-top:18px">Execution Status</h3>${dxDonut([["Passed",st.Passed,"#2c7a58"],["Failed",st.Failed,"#b2433b"],["Not Started",st["Not Started"],"#cdc8b8"]],L.length,L.length?pctOf(st.Passed,L.length)+"%":"—","pass rate")}</div></div>`+
+ `<div class="dx-grid">${adDist(L,/frequen/i,"Controls by Frequency")||'<div class="panel"><h3>Controls by Frequency</h3><div class="empty">No Frequency column in the RCM.</div></div>'}${adDist(L,/^(control )?(type|nature)|preventive|detective/i,"Controls by Type")||'<div class="panel"><h3>Controls by Type</h3><div class="empty">No Control Type column in the RCM.</div></div>'}</div>`+
+ `<div class="dx-grid"><div class="panel"><h3>RCM Uploads</h3>${ft?`<div style="overflow-x:auto"><table class="table"><tr><th>File</th><th>Process</th><th>Controls</th><th>Uploaded</th></tr>${ft}</table></div>`:'<div class="empty">No RCM uploaded yet.</div>'}</div><div class="panel"><h3>Needs Attention</h3>${empty.length?`<div class="dx-ins">No controls yet in: ${empty.map(esc).join(", ")}</div>`:""}${miss.length?`<div class="dx-ins">${np} control(s) have no testing prompt:</div>`+miss.map(c=>`<div class="dx-todo"><div><b>${esc(c.id)}</b> <span class="tag">${esc(c.process)}</span></div></div>`).join("")+`<div style="margin-top:10px"><button class="btn primary" onclick="go('admin-controls')">Add prompts</button></div>`:""}${!empty.length&&!miss.length?'<div class="empty">Everything is set up.</div>':""}</div></div>`}
 function renderHistory(){document.getElementById("history").innerHTML=`<div class="panel"><h3>Control Audit Trail</h3><div class="timeline">${events.length?events.slice().reverse().map(e=>`<div class="event"><b>${e.id}</b> — ${e.event}<div class="t">${e.time}</div></div>`).join(""):`<div class="empty">No events yet.</div>`}</div></div>`}
 function renderAdminProcesses(){
  let ps=getProcObjs(),files=getRcmFiles();
@@ -812,8 +837,8 @@ async function uploadPrompts(inp){let f=inp.files[0];inp.value="";if(!f)return;
   localStorage.setItem("aglius_prompts",JSON.stringify(p));renderAll();pushState();
   toast(upd+" control(s) updated"+(newIds.length?", "+newIds.length+" new control(s) saved (they apply once the control is in the library)":"")+(skip?", "+skip+" row(s) skipped (missing ID or prompt)":""));
   openPrompts(newIds)}catch(e){toast("Could not read the file: "+e.message,true)}}
-function renderAll(){syncPrompts();renderProcList();renderAdminProcesses();renderAdminRcm();renderAdminControls();renderHome();renderControls();renderApprover();renderManager();renderCxo();renderHistory();save()}
+function renderAll(){syncPrompts();renderProcList();renderAdminProcesses();renderAdminRcm();renderAdminControls();renderHome();renderControls();renderApprover();renderManager();renderCxo();renderAdminDash();renderHistory();save()}
 renderAll();
-syncRole();showPage(curPage()||(inAdmin()?"admin-processes":"home"));
+syncRole();showPage(curPage()||landing());
 </script>
 </body></html>
