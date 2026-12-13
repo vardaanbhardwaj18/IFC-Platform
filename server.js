@@ -226,6 +226,21 @@ function isCleanRun(r) {
   if (!/PASS/i.test(o) || /FAIL/i.test(o)) return false;
   return (j.records || []).length > 0 && excCount(r) === 0;
 }
+// The page saves the whole state. Never let an older page copy erase results the server produced from automatic runs.
+function mergeServerOwned(oldState, incoming) {
+  try {
+    const oc = JSON.parse(oldState.aglius_controls || "[]"), nc = JSON.parse(incoming.aglius_controls || "[]");
+    if (!Array.isArray(nc) || !Array.isArray(oc)) return incoming;
+    const ts = s => { const m = /(\d+)\/(\d+)\/(\d+),?\s*(\d+):(\d+):(\d+)\s*(am|pm)?/i.exec(String(s || "")); if (!m) return 0; let h = +m[4] % 12; if (/pm/i.test(m[7] || "")) h += 12; return new Date(+m[3], +m[2] - 1, +m[1], h, +m[5], +m[6]).getTime(); };
+    nc.forEach(n => {
+      const o = oc.find(x => x.id === n.id); if (!o) return;
+      if (o.autoDone) n.autoDone = o.autoDone; if (o.autoFail) n.autoFail = o.autoFail; if (o.autoSig && !n.autoSig) n.autoSig = o.autoSig;
+      if (o.autoRun && (!n.autoRun || ts(o.autoRun.at) > ts(n.autoRun.at))) ["autoRun", "autoHistory", "lastRun", "approval", "approvalLog", "status", "exceptions"].forEach(k => { if (o[k] !== undefined) n[k] = o[k]; });
+    });
+    incoming.aglius_controls = JSON.stringify(nc);
+  } catch (e) {}
+  return incoming;
+}
 function mutate(id, fn) { // re-read the shared state, change one control, save
   const controls = JSON.parse(state.aglius_controls || "[]"), events = JSON.parse(state.aglius_events || "[]");
   const c = controls.find(x => x.id === id); if (!c) return;
@@ -445,14 +460,14 @@ const server = http.createServer(async (req, res) => {
       } catch (e) { return sendHtml(res, 400, pageWrap(`<h3>Could not connect</h3><p>${escH(e.message)}</p><p style="font-size:12px;color:#6b7280">Check that the redirect address in Azure is exactly <b>${escH(msRedirect(req))}</b> and that MS_CLIENT_SECRET is the secret <i>Value</i> (not the Secret ID).</p>`)); }
     }
 
-    if (u.pathname === "/api/auto/clearlog" && req.method === "POST") { autoLog = []; if (!autoRunning) autoLast = null; try { fs.writeFileSync(AUTO_LOG_FILE, "[]"); } catch (e) {} return send(res, 200, { ok: true }); }
+    if (u.pathname === "/api/auto/clearlog" && req.method === "POST") { autoLog = []; if (!autoRunning) autoLast = null; try { const cs = JSON.parse(state.aglius_controls || "[]"); cs.forEach(c => { ["lastRun", "approval", "approvalLog", "autoRun", "autoHistory"].forEach(k => { delete c[k]; }); c.status = "Pending"; c.exceptions = 0; }); state.aglius_controls = JSON.stringify(cs); state.aglius_events = "[]"; persist(); } catch (e) {} try { fs.writeFileSync(AUTO_LOG_FILE, "[]"); } catch (e) {} return send(res, 200, { ok: true }); }
     if (u.pathname === "/api/auto/mode" && req.method === "POST") { setMode(u.searchParams.get("m")); return send(res, 200, { ok: true, mode }); }
     if (u.pathname === "/api/auto/status") return send(res, 200, { configured: true, msConfigured: !!(MS_ID && MS_SECRET), msConnected: !!msRefresh, msFolder: odRoot, ai: !!API_KEY, excel: !!XLSX, running: autoRunning, mode, last: autoLast, dailyAt: AUTO_DAILY_AT, log: autoLog.slice(-40).reverse() });
     if (u.pathname === "/api/auto/browse") { try { return send(res, 200, await autoBrowse()); } catch (e) { return send(res, 200, { error: e.message }); } }
     if (u.pathname === "/api/health") return send(res, 200, { ok: true, ai: !!API_KEY, model: MODEL });
     if (u.pathname === "/api/state") {
       if (req.method === "GET") return send(res, 200, state);
-      if (req.method === "PUT") { state = JSON.parse(await readBody(req)); persist(); return send(res, 200, { ok: true }); }
+      if (req.method === "PUT") { state = mergeServerOwned(state, JSON.parse(await readBody(req))); persist(); return send(res, 200, { ok: true }); }
     }
     if (u.pathname === "/api/flow" && req.method === "POST") {
       if (!API_KEY) return send(res, 503, { error: "AI is not configured. Add GEMINI_API_KEY on the server." });
