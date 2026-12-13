@@ -573,7 +573,7 @@ function renderAdminControls(){renderCtlView("admin")}
 function renderControls(){renderCtlView("owner")}
 function renderCtlView(k){
  let st=ctlState[k],procs=[...new Set(controls.map(c=>c.process).filter(Boolean))].sort();
- document.getElementById(ctlHost[k]).innerHTML=`<div class="panel"><div class="ctl-bar"><input id="${k}Q" placeholder="Search controls..." value="${esc(st.q)}"><select id="${k}Proc"><option value="">All processes</option>${procs.map(v=>`<option ${v===st.proc?"selected":""}>${esc(v)}</option>`).join("")}</select><span class="cnt" id="${k}Cnt"></span>${k==="admin"?`<button class="btn secondary" onclick="openPrompts()" title="All testing prompts, ready to copy">Saved Prompts</button><button class="btn secondary" onclick="go('admin-rcm')">+ Upload RCM</button><button class="btn danger" onclick="resetRcm()" title="Removes the uploaded RCM and its controls. Processes are kept.">Reset</button>`:""}</div><div id="${k}Body" style="overflow-x:auto"></div></div>`;
+ document.getElementById(ctlHost[k]).innerHTML=`<div class="panel"><div class="ctl-bar"><input id="${k}Q" placeholder="Search controls..." value="${esc(st.q)}"><select id="${k}Proc"><option value="">All processes</option>${procs.map(v=>`<option ${v===st.proc?"selected":""}>${esc(v)}</option>`).join("")}</select><span class="cnt" id="${k}Cnt"></span>${k==="admin"?`<input type="file" id="promptFile" accept=".xlsx,.xls,.csv" style="display:none" onchange="uploadPrompts(this)"><button class="btn secondary" onclick="document.getElementById('promptFile').click()" title="Excel with Control ID, Risk, Control Description and Prompt">Upload Prompts</button><button class="btn secondary" onclick="openPrompts()" title="All testing prompts, ready to copy">Saved Prompts</button><button class="btn secondary" onclick="go('admin-rcm')">+ Upload RCM</button><button class="btn danger" onclick="resetRcm()" title="Removes the uploaded RCM and its controls. Processes are kept.">Reset</button>`:""}</div><div id="${k}Body" style="overflow-x:auto"></div></div>`;
  document.getElementById(k+"Q").oninput=e=>{st.q=e.target.value;st.page=1;fillCtl(k)};
  document.getElementById(k+"Proc").onchange=e=>{st.proc=e.target.value;st.page=1;fillCtl(k)};
  fillCtl(k);
@@ -757,7 +757,7 @@ function closeModal(){document.getElementById("modalBg").classList.remove("show"
 function saveManage(){
  let c=controls[managing];if(!c)return;let r={...rawOf(c)},keys=Object.keys(r);
  document.querySelectorAll("#modalBody [data-k]").forEach(el=>{r[keys[+el.dataset.k]]=el.value.trim()});
- c.raw=r;let np=document.getElementById("testingPrompt").value.trim();if(np!==(c.testingPrompt||""))delete c.lastRun;c.testingPrompt=np;
+ c.raw=r;let np=document.getElementById("testingPrompt").value.trim();if(np!==(c.testingPrompt||""))delete c.lastRun;c.testingPrompt=np;if(!np){let sp=getPrompts();delete sp[c.id];localStorage.setItem("aglius_prompts",JSON.stringify(sp))}
  closeModal();renderAll();toast("Control saved");
 }
 function deleteControl(id){let i=controls.findIndex(c=>c.id===id);if(i<0||!confirm("Delete "+id+"?"))return;controls.splice(i,1);renderAll()}
@@ -774,16 +774,32 @@ async function resetAll(){
 function renderProcList(){let ps=getProcs();document.getElementById("procList").innerHTML=ps.map(p=>`<div class="process-mini">${esc(p)}</div>`).join("")||'<div class="process-mini">None yet</div>'}
 /* ---- Saved testing prompts: kept separately, so Reset and Reset All never erase them ---- */
 function getPrompts(){try{return JSON.parse(localStorage.getItem("aglius_prompts"))||{}}catch(e){return{}}}
-function syncPrompts(){let p=getPrompts(),ch=false;controls.forEach(c=>{if(c.testingPrompt&&(!p[c.id]||p[c.id].prompt!==c.testingPrompt)){p[c.id]={process:c.process,prompt:c.testingPrompt,at:new Date().toLocaleString()};ch=true}});if(ch)try{localStorage.setItem("aglius_prompts",JSON.stringify(p))}catch(e){}}
+function syncPrompts(){let p=getPrompts(),ch=false;controls.forEach(c=>{if(c.testingPrompt){if(!p[c.id]||p[c.id].prompt!==c.testingPrompt){p[c.id]={...(p[c.id]||{}),process:c.process,prompt:c.testingPrompt,at:new Date().toLocaleString()};ch=true}}else if(p[c.id]&&p[c.id].prompt){c.testingPrompt=p[c.id].prompt}});if(ch)try{localStorage.setItem("aglius_prompts",JSON.stringify(p))}catch(e){}}
 let _pl=[];
 function copyText(t,msg){let done=()=>toast(msg||"Copied");try{navigator.clipboard.writeText(t).then(done,()=>{fbCopy(t);done()})}catch(e){fbCopy(t);done()}}
 function fbCopy(t){let a=document.createElement("textarea");a.value=t;a.style.cssText="position:fixed;left:-999px";document.body.appendChild(a);a.select();try{document.execCommand("copy")}catch(e){}a.remove()}
 function copyPrompt(i){let x=_pl[i];if(x)copyText(x.prompt,"Prompt for "+x.id+" copied")}
 function copyAllPrompts(){copyText(_pl.map(x=>x.id+" ("+x.process+")\n"+x.prompt).join("\n\n----------\n\n"),"All prompts copied")}
-function openPrompts(){syncPrompts();let p=getPrompts();_pl=Object.keys(p).map(id=>({id,process:p[id].process||"",prompt:p[id].prompt,at:p[id].at||""})).sort((a,b)=>(a.process+a.id).localeCompare(b.process+b.id));
+function openPrompts(newIds){newIds=Array.isArray(newIds)?newIds:[];syncPrompts();let p=getPrompts();_pl=Object.keys(p).map(id=>({id,process:p[id].process||"",prompt:p[id].prompt,risk:p[id].risk||"",desc:p[id].desc||"",at:p[id].at||"",inLib:controls.some(c=>c.id===id),isNew:newIds.includes(id)})).sort((a,b)=>(b.isNew-a.isNew)||(a.process+a.id).localeCompare(b.process+b.id));
  document.getElementById("procTitle").textContent="Saved Testing Prompts ("+_pl.length+")";
- document.getElementById("procBody").innerHTML=_pl.length?`<div class="toolbar" style="margin-bottom:10px"><span class="muted">Saved separately from the controls. Reset and Reset All do not remove them, and they are re-applied when the same control ID is uploaded again.</span><button class="btn primary export" onclick="copyAllPrompts()">Copy all</button></div><div style="overflow-x:auto"><table class="table"><tr><th>Control</th><th>Process</th><th>Testing prompt</th><th></th></tr>${_pl.map((x,i)=>`<tr><td><b>${esc(x.id)}</b></td><td><span class="tag">${esc(x.process)}</span></td><td style="white-space:pre-wrap;min-width:360px;line-height:1.45">${esc(x.prompt)}<div class="ar-sub">Saved ${esc(x.at)}</div></td><td><button class="btn secondary" style="padding:4px 10px;font-size:11px" onclick="copyPrompt(${i})">Copy</button></td></tr>`).join("")}</table></div>`:'<div class="empty">No prompts saved yet. Add a testing prompt to a control under Controls, Manage.</div>';
+ let up='<button class="btn secondary" onclick="document.getElementById(\'promptFile\')&&document.getElementById(\'promptFile\').click()">Upload prompts (Excel)</button>';
+ document.getElementById("procBody").innerHTML=(_pl.length?`<div class="toolbar" style="margin-bottom:10px"><span class="muted" style="flex:1;min-width:240px">Saved separately from the controls. Reset and Reset All do not remove them. A prompt is applied to its control by Control ID, now or whenever that control is uploaded.</span>${up}<button class="btn primary" onclick="copyAllPrompts()">Copy all</button></div><div style="overflow-x:auto"><table class="table"><tr><th>Control</th><th>Process</th><th>Risk / description</th><th>Testing prompt</th><th></th></tr>${_pl.map((x,i)=>`<tr${x.isNew?' style="background:#f7f4ea"':""}><td><b>${esc(x.id)}</b>${x.isNew?' <span class="tag active">New</span>':""}<div class="ar-sub">${x.inLib?"In Control Library":"Not in the library yet"}</div></td><td><span class="tag">${esc(x.process)||"—"}</span></td><td style="white-space:normal;min-width:180px;font-size:12px">${esc(x.risk)||"—"}${x.desc?`<div class="ar-sub">${esc(x.desc)}</div>`:""}</td><td style="white-space:pre-wrap;min-width:340px;line-height:1.45">${esc(x.prompt)}<div class="ar-sub">Saved ${esc(x.at)}</div></td><td><button class="btn secondary" style="padding:4px 10px;font-size:11px" onclick="copyPrompt(${i})">Copy</button></td></tr>`).join("")}</table></div>`:`<div class="empty">No prompts saved yet. Upload an Excel with Control ID and Prompt columns, or add a prompt under Controls, Manage.<br><br>${up}</div>`);
  document.getElementById("procBg").classList.add("show")}
+async function uploadPrompts(inp){let f=inp.files[0];inp.value="";if(!f)return;
+ try{let rows=await readRcmRows(f);while(rows.length>1&&rows[0].filter(x=>String(x).trim()).length<2)rows.shift();
+  let h=(rows.shift()||[]).map(x=>String(x).trim().toLowerCase().replace(/[^a-z0-9]/g,""));
+  const col=n=>{for(const k of n){let i=h.indexOf(k);if(i>=0)return i}return -1};
+  let iId=col(["controlid","id","controlno","controlnumber","controlref","controlcode"]),iP=col(["prompt","testingprompt","testprompt","controlprompt","prompts"]),iRisk=col(["risk","riskdescription"]),iDesc=col(["controldescription","description","controlactivity"]),iPr=col(["process","processname","businessprocess"]);
+  if(iId<0||iP<0)return toast("Could not read the file: it needs a Control ID column and a Prompt column.",true);
+  const g=(r,i)=>i<0?"":String(r[i]==null?"":r[i]).trim(),lc=v=>String(v).trim().toLowerCase();
+  let p=getPrompts(),ps=getProcs(),upd=0,skip=0,newIds=[];
+  rows.forEach(r=>{let id=g(r,iId),pr=g(r,iP);if(!id||!pr){if(id||pr)skip++;return}
+   let c=controls.find(x=>lc(x.id)===lc(id)),key=c?c.id:id,pv=c?c.process:(matchProcess(g(r,iPr),ps)||g(r,iPr));
+   if(c){c.testingPrompt=pr;upd++}else newIds.push(key);
+   p[key]={process:pv,prompt:pr,risk:g(r,iRisk),desc:g(r,iDesc),at:new Date().toLocaleString()}});
+  localStorage.setItem("aglius_prompts",JSON.stringify(p));renderAll();pushState();
+  toast(upd+" control(s) updated"+(newIds.length?", "+newIds.length+" new control(s) saved (they apply once the control is in the library)":"")+(skip?", "+skip+" row(s) skipped (missing ID or prompt)":""));
+  openPrompts(newIds)}catch(e){toast("Could not read the file: "+e.message,true)}}
 function renderAll(){syncPrompts();renderProcList();renderAdminProcesses();renderAdminRcm();renderAdminControls();renderHome();renderControls();renderApprover();renderManager();renderCxo();renderHistory();save()}
 renderAll();
 syncRole();showPage(curPage()||(inAdmin()?"admin-processes":"home"));
