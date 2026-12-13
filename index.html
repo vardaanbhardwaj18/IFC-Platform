@@ -129,7 +129,7 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:var(--ink)!import
 <div><div class="title" id="pageTitle">IFC Dashboard</div><div class="sub">ADL · Internal Financial Controls</div></div>
 <div class="rolebox"><span class="avatar" id="roleAvatar">CO</span>Demo login
 <select id="role">
-<option>Control Owner</option><option>Control Approver</option><option>Control Manager</option><option>CXO</option><option>Admin</option>
+<option>Control Owner</option><option>Control Approver</option><option>CXO</option><option>Admin</option>
 </select></div>
 </div>
 
@@ -200,7 +200,6 @@ function renderRoleNav(){
   const nav={
    "Control Owner":[["home","Dashboard"],["controls","Control Library"],["autoruns","Automated Runs"],["history","Audit Trail"]],
    "Control Approver":[["home","Dashboard"],["approver","Approver Queue"]],
-   "Control Manager":[["home","Dashboard"],["cxo","CXO Level View"]],
    "CXO":[["cxo","CXO Dashboard"]]
   }[r];
   html=nav.map(x=>`<div class="nav ${x[0]===page?"active":""}" data-route="${x[0]}">${x[1]}</div>`).join("");
@@ -397,14 +396,14 @@ function openAutoErrors(i){let c=controls[i];if(!c)return;let a=c.autoRun||{},ai
  `<h4 style="margin:16px 0 6px">Run problems and notices</h4>`+(h.length?`<div style="overflow-x:auto"><table class="table"><tr><th>When</th><th>Result</th><th>What happened</th></tr>${h.map(x=>`<tr><td style="white-space:nowrap">${esc(x.at)}</td><td>${arPill(x.result)}</td><td style="white-space:normal">${esc(x.message)}</td></tr>`).join("")}</table></div>`:'<div class="empty">No run errors recorded for this control.</div>')+
  (c.lastRun?`<div style="margin-top:14px"><button class="sbtn pri" onclick="openFlow(${i},true)">Open full result</button></div>`:"");
  document.getElementById("procBg").classList.add("show")}
-async function runAutoNow(force){try{let r=await fetch("/api/auto/run"+(force?"?force=1":"?now=1"));let j=await r.json();if(!r.ok)throw new Error(j.error||"failed");toast(j.running?"An automated run is already in progress":"Testing the latest file of every control...")}catch(e){return toast("Could not start the automated run: "+e.message,true)}
+async function runAutoNow(force){try{let r=await fetch("/api/auto/run"+(force?"?force=1":"?now=1"));let j=await r.json();if(!r.ok)throw new Error(j.error||"failed");toast(j.running?"An automated run is already in progress":"Testing every Sample file of every control...")}catch(e){return toast("Could not start the automated run: "+e.message,true)}
  let n=0,t=setInterval(async()=>{n++;let running=await autoTick();if(!running||n>100){clearInterval(t);await pollSync();if(location.hash==="#/autoruns")renderAutoRuns();try{let st=await (await fetch("/api/auto/status")).json(),l=st.last||{},sm=l.summary||{};toast(l.error?"Run stopped: "+l.error:(sm.tested?sm.tested+" file(s) tested: "+sm.passed+" passed, "+sm.failed+" failed":"No files were found to test. Check that each process folder has Sample and Evidence files."),!!l.error)}catch(e){}}},3000);setTimeout(autoTick,800)}
 async function autoTick(){return location.hash==="#/autoruns"?await renderAutoRuns():await loadAuto()}
 let arProc="";
 function arMode(j){return j&&j.mode==="auto"?"auto":"manual"}
 function arCtlHtml(j){let m=arMode(j),d=m==="auto"?"":" disabled",tip=m==="auto"?"":' title="Switch to Automatic mode to use this"';
- return `<div class="ar-mode" title="Manual: you upload Sample and Evidence yourself from the Control Library. Automatic: the IFC folder is read and tested for you."><button class="${m==="manual"?"on":""}" onclick="setMode('manual')">Manual</button><button class="${m==="auto"?"on":""}" onclick="setMode('auto')">Automatic</button></div><button class="sbtn pri"${d}${tip} onclick="runAutoNow(true)" ${m==="auto"?'title="Test the latest Sample file of every control now, including files that were already tested"':""}>▶ Run Auto-Test Now</button>`}
-function arNote(j){return arMode(j)==="auto"?'<div class="ar-hint"><b>Automatic mode.</b> Every process folder in the IFC folder is read. Each new Sample file is tested on its own with the Evidence uploaded around the same time, and the result appears below. Use <b>Run Auto-Test Now</b> to test the files already in the folders right away.</div>':'<div class="ar-hint"><b>Manual mode.</b> Nothing runs by itself. Open <b>Control Library</b>, choose <b>Generate Flow</b> on a control, upload the Sample and Evidence files and run it. Switch to <b>Automatic</b> to test everything in the IFC folder without uploading.</div>'}
+ return `<div class="ar-mode" title="Manual: you upload Sample and Evidence yourself from the Control Library. Automatic: the IFC folder is read and tested for you."><button class="${m==="manual"?"on":""}" onclick="setMode('manual')">Manual</button><button class="${m==="auto"?"on":""}" onclick="setMode('auto')">Automatic</button></div><button class="sbtn pri"${d}${tip} onclick="runAutoNow(true)" ${m==="auto"?'title="Test every Sample file in every process folder now, each against all Evidence files, including files already tested"':""}>▶ Run Auto-Test Now</button>`}
+function arNote(j){return arMode(j)==="auto"?'<div class="ar-hint"><b>Automatic mode.</b> Every process folder in the IFC folder is read. Each Sample file is tested against every Evidence file, and the AI matches them on the control\'s own key (for example the PO number in Accounts Payable). New files are tested on their own; use <b>Run Auto-Test Now</b> to test all the files already in the folders right away.</div>':'<div class="ar-hint"><b>Manual mode.</b> Nothing runs by itself. Open <b>Control Library</b>, choose <b>Generate Flow</b> on a control, upload the Sample and Evidence files and run it. Switch to <b>Automatic</b> to test everything in the IFC folder without uploading.</div>'}
 async function setMode(m){try{let r=await fetch("/api/auto/mode?m="+m,{method:"POST"});let j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||"failed");toast(m==="auto"?"Automatic mode ON: new files are tested automatically":"Manual mode ON: automation is off")}catch(e){toast("Could not change the mode: "+e.message,true)}autoTick()}
 function arRunsHtml(){
  let ps=[...new Set(controls.filter(c=>c.testingPrompt&&c.process).map(c=>c.process))].sort(),rows=[];
@@ -499,7 +498,7 @@ function renderHistory(){document.getElementById("history").innerHTML=`<div clas
 function renderAdminProcesses(){
  let ps=getProcObjs(),files=getRcmFiles();
  const inp="padding:9px;border:1px solid #d5d8de;border-radius:7px;width:100%";
- document.getElementById("admin-processes").innerHTML=`<div class="panel"><h3>Create New Process</h3><div class="grid2" style="grid-template-columns:1fr 2fr"><div><label class="muted">Process name *</label><input id="newProcName" style="${inp}" placeholder="e.g. Treasury"></div><div><label class="muted">Description</label><input id="newProcDesc" style="${inp}" placeholder="What this process covers"></div></div><br><button class="btn primary" onclick="addProcess()">Create Process</button></div>
+ document.getElementById("admin-processes").innerHTML=`<div style="display:flex;justify-content:flex-end;margin:0 0 10px"><button class="btn danger" onclick="resetAll()" title="Erase all processes, RCM, controls and results">Reset All</button></div><div class="panel"><h3>Create New Process</h3><div class="grid2" style="grid-template-columns:1fr 2fr"><div><label class="muted">Process name *</label><input id="newProcName" style="${inp}" placeholder="e.g. Treasury"></div><div><label class="muted">Description</label><input id="newProcDesc" style="${inp}" placeholder="What this process covers"></div></div><br><button class="btn primary" onclick="addProcess()">Create Process</button></div>
  <div class="panel"><h3>Processes</h3><table class="table"><tr><th>Process</th><th>Description</th><th>Linked RCM</th><th>Controls</th><th></th></tr>${ps.map((p,i)=>`<tr><td><b>${esc(p.name)}</b></td><td>${esc(p.description)||'<span class="muted">—</span>'}</td><td>${files.filter(f=>f.process===p.name).map(f=>esc(f.fileName)).join("<br>")||'<span class="muted">None</span>'}</td><td>${controls.filter(c=>c.process===p.name).length}</td><td><button class="btn danger" onclick="removeProcess(${i})">Remove</button></td></tr>`).join("")||'<tr><td colspan="5" class="empty">No processes yet. Create one above.</td></tr>'}</table></div>`}
 function addProcess(){let n=document.getElementById("newProcName").value.trim(),d=document.getElementById("newProcDesc").value.trim();if(!n)return toast("Process name is required");let ps=getProcObjs();if(ps.some(p=>p.name.toLowerCase()===n.toLowerCase()))return toast("Process already exists");ps.push({name:n,description:d});setProcs(ps);renderAll();toast("Process created")}
 function removeProcess(i){let ps=getProcObjs(),p=ps[i];if(controls.some(c=>c.process===p.name)&&!confirm(p.name+" has controls. Remove the process anyway?"))return;ps.splice(i,1);setProcs(ps);renderAll();toast("Process removed")}
@@ -574,7 +573,7 @@ function renderAdminControls(){renderCtlView("admin")}
 function renderControls(){renderCtlView("owner")}
 function renderCtlView(k){
  let st=ctlState[k],procs=[...new Set(controls.map(c=>c.process).filter(Boolean))].sort();
- document.getElementById(ctlHost[k]).innerHTML=`<div class="panel"><div class="ctl-bar"><input id="${k}Q" placeholder="Search controls..." value="${esc(st.q)}"><select id="${k}Proc"><option value="">All processes</option>${procs.map(v=>`<option ${v===st.proc?"selected":""}>${esc(v)}</option>`).join("")}</select><span class="cnt" id="${k}Cnt"></span>${k==="admin"?`<button class="btn secondary" onclick="go('admin-rcm')">+ Upload RCM</button><button class="btn secondary" onclick="resetControls()">Reset</button>`:""}</div><div id="${k}Body" style="overflow-x:auto"></div></div>`;
+ document.getElementById(ctlHost[k]).innerHTML=`<div class="panel"><div class="ctl-bar"><input id="${k}Q" placeholder="Search controls..." value="${esc(st.q)}"><select id="${k}Proc"><option value="">All processes</option>${procs.map(v=>`<option ${v===st.proc?"selected":""}>${esc(v)}</option>`).join("")}</select><span class="cnt" id="${k}Cnt"></span>${k==="admin"?`<button class="btn secondary" onclick="go('admin-rcm')">+ Upload RCM</button><button class="btn danger" onclick="resetRcm()" title="Removes the uploaded RCM and its controls. Processes are kept.">Reset</button>`:""}</div><div id="${k}Body" style="overflow-x:auto"></div></div>`;
  document.getElementById(k+"Q").oninput=e=>{st.q=e.target.value;st.page=1;fillCtl(k)};
  document.getElementById(k+"Proc").onchange=e=>{st.proc=e.target.value;st.page=1;fillCtl(k)};
  fillCtl(k);
@@ -762,7 +761,16 @@ function saveManage(){
  closeModal();renderAll();toast("Control saved");
 }
 function deleteControl(id){let i=controls.findIndex(c=>c.id===id);if(i<0||!confirm("Delete "+id+"?"))return;controls.splice(i,1);renderAll()}
-function resetControls(){if(!confirm("Reset all controls, events and processes to defaults?"))return;controls=initialControls.map(x=>({...x}));events=[];localStorage.removeItem("aglius_processes");localStorage.removeItem("aglius_rcm_files");renderAll();pushState()}
+async function resetRcm(){
+ if(!confirm("Are you sure you want to reset the Control Library?\n\nThe uploaded RCM and all its controls, run results and history will be removed. Your processes will be kept."))return;
+ controls=[];events=[];localStorage.removeItem("aglius_rcm_files");rcmReport=null;
+ try{await fetch("/api/auto/clearlog",{method:"POST"})}catch(e){}
+ renderAll();pushState();toast("RCM and controls removed. Processes are kept.")}
+async function resetAll(){
+ if(!confirm("Are you sure you want to RESET ALL?\n\nThis erases everything: all processes, the RCM and controls, run results, approver feedback, run history and activity. This cannot be undone."))return;
+ controls=[];events=[];localStorage.removeItem("aglius_processes");localStorage.removeItem("aglius_rcm_files");rcmReport=null;
+ try{await fetch("/api/auto/clearlog",{method:"POST"})}catch(e){}
+ renderAll();pushState();toast("Everything has been reset")}
 function renderProcList(){let ps=getProcs();document.getElementById("procList").innerHTML=ps.map(p=>`<div class="process-mini">${esc(p)}</div>`).join("")||'<div class="process-mini">None yet</div>'}
 function renderAll(){renderProcList();renderAdminProcesses();renderAdminRcm();renderAdminControls();renderHome();renderControls();renderApprover();renderManager();renderCxo();renderHistory();save()}
 renderAll();
