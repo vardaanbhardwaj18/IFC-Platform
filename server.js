@@ -440,6 +440,7 @@ const server = http.createServer(async (req, res) => {
       } catch (e) { return sendHtml(res, 400, pageWrap(`<h3>Could not connect</h3><p>${escH(e.message)}</p><p style="font-size:12px;color:#6b7280">Check that the redirect address in Azure is exactly <b>${escH(msRedirect(req))}</b> and that MS_CLIENT_SECRET is the secret <i>Value</i> (not the Secret ID).</p>`)); }
     }
 
+    if (u.pathname === "/api/auto/clearlog" && req.method === "POST") { autoLog = []; if (!autoRunning) autoLast = null; try { fs.writeFileSync(AUTO_LOG_FILE, "[]"); } catch (e) {} return send(res, 200, { ok: true }); }
     if (u.pathname === "/api/auto/status") return send(res, 200, { configured: true, msConfigured: !!(MS_ID && MS_SECRET), msConnected: !!msRefresh, msFolder: odRoot, ai: !!API_KEY, excel: !!XLSX, running: autoRunning, last: autoLast, dailyAt: AUTO_DAILY_AT, log: autoLog.slice(-40).reverse() });
     if (u.pathname === "/api/auto/browse") { try { return send(res, 200, await autoBrowse()); } catch (e) { return send(res, 200, { error: e.message }); } }
     if (u.pathname === "/api/health") return send(res, 200, { ok: true, ai: !!API_KEY, model: MODEL });
