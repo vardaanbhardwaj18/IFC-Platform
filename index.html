@@ -125,7 +125,7 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:var(--ink)!import
 </aside>
 <main class="main">
 <div class="top">
-<div><div class="title" id="pageTitle">IFC Dashboard</div><div class="sub">ADL · Internal Financial Controls</div></div>
+<div><div class="title" id="pageTitle">IFC Dashboard</div><div class="sub">Internal Financial Controls</div></div>
 <div class="rolebox"><span class="avatar" id="roleAvatar">CO</span>Login
 <select id="role">
 <option>Control Owner</option><option>Control Approver</option><option>CXO</option><option>Admin</option>
@@ -308,7 +308,7 @@ function buildInsightsPdf(){let m=dashM(),pr=procRows(),pages=[],ops=[],y=0;
  const H=s=>{need(46);y-=6;T(s,36,y,12.5,1,"#16294a");Rc(36,y-4,523,1.2,"#b08a4a");y-=22};
  const P=(s,x,sz,b,c,w)=>{pdfWrap(s,w||95).forEach(ln=>{need(sz+4);T(ln,x||36,y,sz||10,b,c);y-=(sz||10)+4})};
  const B=(s,x,w)=>{pdfWrap(s,w||88).forEach((ln,j)=>{need(14);if(j===0)Rc((x||44),y+2,4,4,"#b08a4a");T(ln,(x||44)+10,y,10);y-=14})};
- np();T("Generated "+new Date().toLocaleString()+" | Entity: ADL | Prepared for: CXO",36,y,9,0,"#69717d");y-=24;
+ np();T("Generated "+new Date().toLocaleString()+" | Prepared for: CXO",36,y,9,0,"#69717d");y-=24;
  let k=[["Total Controls",m.t,"#16294a"],["Executed",m.executed,"#1f6f78"],["Passed",m.st.Passed,"#2c7a58"],["Failed",m.st.Failed,"#b2433b"],["Open Exceptions",m.exc,"#b2433b"],["Pass Rate",pctOf(m.st.Passed,m.t)+"%","#b08a4a"]];
  k.forEach((x,i)=>{let bx=36+i*88;Rc(bx,y-44,84,48,"#f2f0ea");Rc(bx,y-44,3,48,x[2]);T(x[0],bx+9,y-14,7.5,0,"#69717d");T(String(x[1]),bx+9,y-36,16,1,x[2])});y-=72;
  let failed=controls.filter(c=>cState(c)==="Failed"),auto=controls.filter(c=>c.approval&&c.approval.status==="Auto-Approved");
@@ -438,10 +438,10 @@ function renderHomeLegacy(){
  let procs=getProcs();
  let executedRate=c.total?Math.round(c.executed/c.total*100):0, passRate=c.executed?Math.round(c.passed/c.executed*100):0;
  document.getElementById("home").innerHTML=`
- <div class="hero"><h2>IFC Control Environment — ADL</h2><p>ADL · live control health, process coverage, exception status and evidence execution overview.</p></div>
+ <div class="hero"><h2>IFC Control Environment</h2><p>Live control health, process coverage, exception status and evidence execution overview.</p></div>
  <div class="cards">${kpi("Total Controls",c.total,"teal")}${kpi("Executed",c.executed)}${kpi("Pass Rate",passRate+"%","green")}${kpi("Open Exceptions",c.exc,"red")}</div>
  ${ownerFeedbackPanel()}
- <div class="panel"><div class="toolbar"><div><h3>Process-wise Control Coverage</h3><span class="muted">All ADL processes are visible here. Detailed execution is currently enabled for Inventory and Accounts Payable.</span></div></div><div class="grid3" style="margin-top:14px">${procs.map(p=>{let a=controls.filter(x=>x.process===p), ex=a.reduce((s,x)=>s+x.exceptions,0), pass=a.filter(x=>x.status==="Passed").length; return `<div class="process-card" style="cursor:pointer" title="Click to view results run for this process" onclick="openProcResults(${procs.indexOf(p)})"><b>${p}</b><div class="num">${a.length}</div><span class="muted">Controls · ${pass} passed · ${ex} exceptions</span><div class="muted" style="margin-top:6px;font-size:12px">${a.filter(x=>x.lastRun).length} run · click to view results</div><div class="mini-bar"><span style="width:${a.length?Math.round(pass/a.length*100):0}%"></span></div></div>`}).join("")}</div></div>
+ <div class="panel"><div class="toolbar"><div><h3>Process-wise Control Coverage</h3><span class="muted">All processes are visible here. Detailed execution is currently enabled for Inventory and Accounts Payable.</span></div></div><div class="grid3" style="margin-top:14px">${procs.map(p=>{let a=controls.filter(x=>x.process===p), ex=a.reduce((s,x)=>s+x.exceptions,0), pass=a.filter(x=>x.status==="Passed").length; return `<div class="process-card" style="cursor:pointer" title="Click to view results run for this process" onclick="openProcResults(${procs.indexOf(p)})"><b>${p}</b><div class="num">${a.length}</div><span class="muted">Controls · ${pass} passed · ${ex} exceptions</span><div class="muted" style="margin-top:6px;font-size:12px">${a.filter(x=>x.lastRun).length} run · click to view results</div><div class="mini-bar"><span style="width:${a.length?Math.round(pass/a.length*100):0}%"></span></div></div>`}).join("")}</div></div>
  <div class="grid2"><div class="panel"><h3>Control Execution Overview</h3><div class="metric-row"><div class="small"><span class="muted">Coverage</span><b>${executedRate}%</b></div><div class="small"><span class="muted">Passed</span><b>${c.passed}</b></div><div class="small"><span class="muted">Approval Queue</span><b>${c.queue}</b></div><div class="small"><span class="muted">Exception Rate</span><b>${c.executed?Math.round(c.exc/c.executed*100):0}%</b></div></div><br><div class="infoBox"><b>Execution status</b><br>Controls with zero exceptions automatically remain outside the Approver Queue. Controls with exceptions are routed for review.</div></div>
  <div class="panel"><h3>Management Attention</h3>${controls.filter(x=>x.exceptions).map(x=>`<div class="exception"><b>${x.id} · ${x.process}</b><br>${x.exceptions} exception(s) · ${x.status}</div>`).join("")||'<div class="empty">No open exceptions.</div>'}</div></div>
  <div class="panel"><h3>Recent Control Activity</h3>${events.length?`<table class="table"><tr><th>Control</th><th>Event</th><th>Time</th></tr>${events.slice(-8).reverse().map(e=>`<tr><td><b>${e.id}</b></td><td>${e.event}</td><td>${e.time}</td></tr>`).join("")}</table>`:`<div class="empty">No activity yet. Execute a control from the Control Library.</div>`}</div>`
@@ -513,7 +513,7 @@ function parseCSV(t){let rows=[],r=[],f="",q=false;for(let i=0;i<t.length;i++){l
 function renderAdminRcm(){
  let files=getRcmFiles(),ps=getProcs(),pend=rcmPending;
  let link=rcmReport?`<div class="result ${rcmReport.skipped.length?"warn":"ok"}"><h4>${esc(rcmReport.fileName)} — auto-mapped using the Process column</h4>${rcmReport.mapped.length?`<table class="table"><tr><th>Process</th><th>Controls imported</th></tr>${rcmReport.mapped.map(m=>`<tr><td><b>${esc(m.process)}</b></td><td>${m.count}</td></tr>`).join("")}</table>`:""}${rcmReport.skipped.length?`<div class="exception"><b>${rcmReport.skipped.reduce((n,x)=>n+x.count,0)} control(s) NOT imported</b> because their Process value does not match any process in Process Management: ${rcmReport.skipped.map(x=>"<b>"+esc(x.value||"(blank)")+"</b> ("+x.count+")").join(", ")}. Create the process (exact same name) in Process Management and upload the RCM again.</div>`:""}</div>`:"";
- document.getElementById("admin-rcm").innerHTML=`<div class="panel"><h3>RCM Upload</h3><p class="muted">Upload an RCM CSV (see data/RCM_ADL.csv for the format). The RCM must have a <b>Process</b> column. Each control is automatically mapped to the process of the same name listed in Process Management (no manual mapping).</p><input type="file" id="rcmFile">${link}</div>
+ document.getElementById("admin-rcm").innerHTML=`<div class="panel"><h3>RCM Upload</h3><p class="muted">Upload an RCM CSV. The RCM must have a <b>Process</b> column. Each control is automatically mapped to the process of the same name listed in Process Management (no manual mapping).</p><input type="file" id="rcmFile">${link}</div>
  <div class="panel"><h3>Uploaded RCM Files</h3>${files.length?`<table class="table"><tr><th>File</th><th>Linked Process</th><th>Controls</th><th>Uploaded</th></tr>${files.slice().reverse().map(f=>`<tr><td><b>${esc(f.fileName)}</b></td><td>${esc(f.process)}</td><td>${f.count}</td><td>${esc(f.uploadedAt)}</td></tr>`).join("")}</table>`:'<div class="empty">No RCM files uploaded yet.</div>'}</div>`;
  document.getElementById("rcmFile").onchange=e=>{let f=e.target.files[0];if(!f)return;readRcmRows(f).then(rows=>{
   while(rows.length>1&&rows[0].filter(x=>String(x).trim()).length<2)rows.shift();
