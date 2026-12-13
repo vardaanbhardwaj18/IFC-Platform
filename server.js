@@ -40,6 +40,7 @@ function send(res, code, obj) {
 }
 
 function trimFile(e) {
+  if (e.inline) return { name: e.name, note: "This file is attached to the message as a separate document/image part. Read it directly." };
   if (e.text !== undefined) return { name: e.name, text: String(e.text).slice(0, 20000) };
   const rows = (e.rows || []).slice(0, MAX_ROWS);
   return { name: e.name, headers: e.headers, rows, truncated: (e.rows || []).length > MAX_ROWS };
@@ -60,11 +61,14 @@ If there are no exceptions, return an empty exceptions array and overall_result 
     control: payload.control,
     sample: trimFile(payload.sample),
     evidence: (payload.evidence || []).map(trimFile),
+    ...(payload.extraSamples && payload.extraSamples.length ? { additional_sample_files: payload.extraSamples.map(trimFile) } : {}),
   });
+  const inlineParts = [];
+  (payload.evidence || []).filter(e => e.inline).forEach(e => { inlineParts.push({ text: "Evidence file attached: " + e.name }); inlineParts.push({ inlineData: { mimeType: e.inline.mime, data: e.inline.data } }); });
   const url = `${process.env.GEMINI_BASE || "https://generativelanguage.googleapis.com"}/v1beta/models/${MODEL}:generateContent`;
   const body = {
     systemInstruction: { parts: [{ text: sys }] },
-    contents: [{ role: "user", parts: [{ text: user }] }],
+    contents: [{ role: "user", parts: [{ text: user }, ...inlineParts] }],
     generationConfig: { responseMimeType: "application/json", temperature: 0 },
   };
   let lastErr;
@@ -114,18 +118,65 @@ const nm = s => String(s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
 const nowTxt = () => new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata" });
 function logAuto(control, result, message) { autoLog.push({ at: nowTxt(), control, result, message: String(message).slice(0, 300) }); autoLog = autoLog.slice(-200); try { fs.writeFileSync(AUTO_LOG_FILE, JSON.stringify(autoLog)); } catch (e) {} }
 function odToken(l) { return "u!" + Buffer.from(l).toString("base64").replace(/=+$/, "").replace(/\//g, "_").replace(/\+/g, "-"); }
-async function odList(parts) {
+let odMode = null, odLive = null, odTried = [];
+function parseLive(u) { // find cid / item id / authkey inside an onedrive.live.com style address
+  try {
+    const x = new URL(u), rd = x.searchParams.get("redeem");
+    if (rd) return parseLive(Buffer.from(rd, "base64").toString("utf8"));
+    let cid = x.searchParams.get("cid"), id = x.searchParams.get("id") || x.searchParams.get("resid"), ak = x.searchParams.get("authkey") || "";
+    if (!cid && id && id.includes("!")) cid = id.split("!")[0];
+    if (cid && id) return { cid: cid.toLowerCase(), id, ak };
+  } catch (e) {}
+  return null;
+}
+async function odResolve() { // follow the short link (1drv.ms) to its real address
+  if (odLive !== null) return odLive;
+  odLive = false;
+  try {
+    let u = ONEDRIVE_LINK;
+    for (let i = 0; i < 6; i++) {
+      const p = parseLive(u); if (p) { odLive = p; break; }
+      const r = await fetch(u, { redirect: "manual" }); const loc = r.headers.get("location");
+      odTried.push("link " + r.status + (loc ? " -> " + new URL(loc, u).host + new URL(loc, u).pathname.slice(0, 40) : ""));
+      if (!loc) break; u = new URL(loc, u).href;
+    }
+  } catch (e) { odTried.push("resolve failed: " + e.message); }
+  return odLive;
+}
+function odUrl(mode, parts) {
+  if (mode === "live") {
+    const p = parts.length ? ":/" + parts.map(encodeURIComponent).join("/") + ":" : "";
+    return `${OD_API}/drives/${encodeURIComponent(odLive.cid)}/items/${encodeURIComponent(odLive.id)}${p}/children?$top=200` + (odLive.ak ? "&authkey=" + encodeURIComponent(odLive.ak) : "");
+  }
   const p = parts.length ? ":/" + parts.map(encodeURIComponent).join("/") + ":" : "";
-  let url = `${OD_API}/shares/${odToken(ONEDRIVE_LINK)}/root${p}/children?$top=200`, out = [];
+  return `${OD_API}/shares/${odToken(ONEDRIVE_LINK)}/root${p}/children?$top=200`;
+}
+async function odPage(mode, parts) {
+  let url = odUrl(mode, parts), out = [];
   while (url) {
     const r = await fetch(url);
-    if (!r.ok) {
-      const t = await r.text().catch(() => "");
-      throw new Error(`OneDrive ${r.status} while opening '${parts.join("/") || "root"}'. ` + (r.status === 401 || r.status === 403 ? "Share the folder as 'Anyone with the link can view'." : r.status === 404 ? "Folder not found - check the folder name." : t.slice(0, 120)));
-    }
+    if (!r.ok) { const e = new Error("status " + r.status); e.status = r.status; e.body = await r.text().catch(() => ""); throw e; }
     const j = await r.json(); out.push(...(j.value || [])); url = j["@odata.nextLink"] || null;
   }
   return out;
+}
+async function odList(parts) {
+  const where = "'" + (parts.join("/") || "root") + "'";
+  try {
+    if (odMode) return await odPage(odMode, parts);
+    if (parts.length) throw Object.assign(new Error("not started"), { status: 0 });
+    // first call: try the public share interface, then the resolved address
+    try { const r = await odPage("shares", parts); odMode = "shares"; return r; } catch (e1) {
+      odTried.push("share interface " + (e1.status || e1.message));
+      if (await odResolve()) { try { const r = await odPage("live", parts); odMode = "live"; return r; } catch (e2) { odTried.push("direct address " + (e2.status || e2.message)); } }
+      else odTried.push("could not read the folder id from the link");
+      throw Object.assign(new Error("failed"), { status: e1.status });
+    }
+  } catch (e) {
+    const st = e.status;
+    const tried = odTried.length ? " Tried: " + odTried.join("; ") + "." : "";
+    throw new Error(`OneDrive ${st || "error"} while opening ${where}.` + (st === 401 || st === 403 ? " OneDrive refused anonymous access to this link." + tried + " Open the link in a private window, copy the full address from the address bar after the page loads, and put THAT address in ONEDRIVE_LINK." : st === 404 ? " Folder not found - check the folder name." : tried + " " + String(e.body || e.message).slice(0, 120)));
+  }
 }
 async function odGet(it) {
   const u = it["@content.downloadUrl"]; if (!u) throw new Error("No download link for " + it.name);
@@ -178,35 +229,55 @@ function mutate(id, fn) { // re-read the shared state, change one control, save
   state.aglius_controls = JSON.stringify(controls); state.aglius_events = JSON.stringify(events.slice(-500)); persist();
 }
 function pushHist(x, e) { (x.autoHistory = x.autoHistory || []).push({ at: nowTxt(), ...e }); x.autoHistory = x.autoHistory.slice(-15); }
+const MIMES = { pdf: "application/pdf", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp" };
 async function autoOne(c, ctx, opts) {
+  // Layout:  <root>/<Process>/Sample/*  and  <root>/<Process>/Evidence/*   (a <Control ID>/ folder inside the process folder is used first if it exists)
   const folder = ctx.rootDirs.find(d => nm(d.name) === nm(c.process)) || ctx.rootDirs.find(d => nm(d.name) && (nm(c.process).startsWith(nm(d.name)) || nm(d.name).startsWith(nm(c.process))));
   if (!folder) return { skipped: "No folder named '" + c.process + "' in OneDrive" };
-  if (!ctx.cache[folder.name]) ctx.cache[folder.name] = (await odList([folder.name])).filter(x => x.folder);
-  const cf = ctx.cache[folder.name].find(d => nm(d.name) === nm(c.id)) || ctx.cache[folder.name].find(d => nm(d.name).startsWith(nm(c.id)));
-  if (!cf) return { skipped: "No folder for control " + c.id + " inside " + folder.name };
-  const L = await odList([folder.name, cf.name]);
+  if (!ctx.cache[folder.name]) ctx.cache[folder.name] = await odList([folder.name]);
+  let base = [folder.name], L = ctx.cache[folder.name];
+  const cf = L.find(d => d.folder && nm(d.name) === nm(c.id));
+  if (cf) { base = [folder.name, cf.name]; L = await odList(base); }
   const sub = rx => L.find(x => x.folder && rx.test(x.name));
   const sd = sub(/^sample/i), ed = sub(/^evidence/i);
-  const okf = a => a.filter(x => x.file && /\.(xlsx|xlsm|xls|csv)$/i.test(x.name)).sort((a, b) => String(b.lastModifiedDateTime).localeCompare(String(a.lastModifiedDateTime)));
-  const samples = okf(sd ? await odList([folder.name, cf.name, sd.name]) : L.filter(x => /sample/i.test(x.name)));
-  const evids = okf(ed ? await odList([folder.name, cf.name, ed.name]) : L.filter(x => /evidence/i.test(x.name)));
-  if (!samples.length) return { skipped: "No sample file (xlsx/csv) found in the folder" };
-  if (!evids.length) return { skipped: "No evidence file (xlsx/csv) found in the folder" };
-  const sample = samples[0], ev = evids.slice(0, 5);
-  const sig = [sample, ...ev].map(x => x.name + "|" + x.lastModifiedDateTime + "|" + x.size).join(";");
+  if (!sd) return { skipped: "No 'Sample' folder inside " + base.join("/") };
+  if (!ed) return { skipped: "No 'Evidence' folder inside " + base.join("/") };
+  const newest = (a, b) => String(b.lastModifiedDateTime).localeCompare(String(a.lastModifiedDateTime));
+  const sAll = (await odList([...base, sd.name])).filter(x => x.file).sort(newest);
+  const eAll = (await odList([...base, ed.name])).filter(x => x.file).sort(newest);
+  const isTab = n => /\.(xlsx|xlsm|xls|csv)$/i.test(n), ext = n => (String(n).split(".").pop() || "").toLowerCase();
+  const okEv = n => isTab(n) || MIMES[ext(n)] || ext(n) === "txt";
+  const sFiles = sAll.filter(x => isTab(x.name)), sIgnored = sAll.filter(x => !isTab(x.name)).map(x => x.name);
+  if (!sFiles.length) return { skipped: "No Excel/CSV file found in the Sample folder" };
+  const eFiles = eAll.filter(x => okEv(x.name)), eIgnored = eAll.filter(x => !okEv(x.name)).map(x => x.name);
+  if (!eFiles.length) return { skipped: "No usable evidence file (Excel, CSV, PDF, image or text) in the Evidence folder" };
+  const usedS = sFiles.slice(0, 10), usedE = eFiles.slice(0, 10);
+  const sig = [...usedS, ...usedE].map(x => x.name + "|" + x.lastModifiedDateTime + "|" + x.size).join(";");
   if (!opts.force && c.autoSig === sig) return { skipped: "No new files since the last auto-run" };
-  const sT = toTable(sample.name, await odGet(sample));
-  const eT = []; for (const f of ev) eT.push(toTable(f.name, await odGet(f)));
-  const j = await runAI({ prompt: c.testingPrompt, control: c.raw || { "Control ID": c.id, Risk: c.risk }, sample: sT, evidence: eT });
-  const run = { at: nowTxt(), mode: "llm", model: MODEL, prompt: c.testingPrompt, sampleName: sample.name, evidenceNames: ev.map(x => x.name), ai: j, total: (j.records || []).length, matched: 0, exceptions: (j.exceptions || []).length, rows: [], auto: true, source: "OneDrive" };
+  // sample: read every file; files with the same columns are joined into one table
+  const tabs = []; for (const f of usedS) tabs.push(toTable(f.name, await odGet(f)));
+  const sample = { name: tabs.map(t => t.name).join(" + "), headers: tabs[0].headers, rows: [...tabs[0].rows] }, extra = [];
+  tabs.slice(1).forEach(t => { if (t.headers.map(nm).join("|") === sample.headers.map(nm).join("|")) sample.rows.push(...t.rows); else extra.push(t); });
+  // evidence: tables are parsed here; PDFs and images are attached for the AI to read directly
+  const evid = []; let inlineBytes = 0;
+  for (const f of usedE) {
+    const e = ext(f.name), buf = await odGet(f);
+    if (isTab(f.name)) evid.push(toTable(f.name, buf));
+    else if (e === "txt") evid.push({ name: f.name, text: buf.toString("utf8") });
+    else { inlineBytes += buf.length; if (inlineBytes > 15 * 1024 * 1024) { eIgnored.push(f.name + " (too large)"); continue; } evid.push({ name: f.name, inline: { mime: MIMES[e], data: buf.toString("base64") } }); }
+  }
+  const j = await runAI({ prompt: c.testingPrompt, control: c.raw || { "Control ID": c.id, Risk: c.risk }, sample, extraSamples: extra, evidence: evid });
+  const names = [...usedS.map(x => x.name), ...usedE.map(x => x.name)];
+  const run = { at: nowTxt(), mode: "llm", model: MODEL, prompt: c.testingPrompt, sampleName: sample.name, evidenceNames: usedE.map(x => x.name), ai: j, total: (j.records || []).length, matched: 0, exceptions: (j.exceptions || []).length, rows: [], auto: true, source: "OneDrive" };
   const clean = isCleanRun(run), exc = clean ? 0 : excCount(run);
+  const ign = [...sIgnored, ...eIgnored];
   mutate(c.id, (x, events) => {
     x.lastRun = run; x.status = clean ? "Passed" : "Pending Approval"; x.exceptions = exc; x.autoSig = sig;
     x.approval = clean ? { status: "Auto-Approved", note: "100% match - no exceptions found. Approver review not required.", by: "System (auto-run)", at: nowTxt() } : { status: "Pending Approval", note: "", by: "", at: nowTxt() };
     (x.approvalLog = x.approvalLog || []).push({ ...x.approval, note: clean ? x.approval.note : "Automated run from OneDrive submitted for approval" });
-    x.autoRun = { at: nowTxt(), ok: true, result: clean ? "passed" : "failed", message: clean ? "Passed - 100% match (auto-approved)" : "Failed - " + exc + " exception(s), sent to approver", files: [sample.name, ...ev.map(f => f.name)], exceptions: exc };
-    pushHist(x, { result: x.autoRun.result, message: x.autoRun.message, files: x.autoRun.files, exceptions: exc, routed: clean ? "Auto-approved (skipped approver)" : "Sent to Control Approver" });
-    events.push({ id: c.id, event: "Auto-run (OneDrive): " + (clean ? "PASSED, 100% match, auto-approved" : "FAILED, " + exc + " exception(s), sent to approver") + " | " + sample.name, time: nowTxt() });
+    x.autoRun = { at: nowTxt(), ok: true, result: clean ? "passed" : "failed", message: (clean ? "Passed - 100% match (auto-approved)" : "Failed - " + exc + " exception(s), sent to approver") + (ign.length ? ". Ignored unsupported file(s): " + ign.join(", ") : ""), files: names, exceptions: exc };
+    pushHist(x, { result: x.autoRun.result, message: x.autoRun.message, files: names, exceptions: exc, routed: clean ? "Auto-approved (skipped approver)" : "Sent to Control Approver" });
+    events.push({ id: c.id, event: "Auto-run (OneDrive): " + (clean ? "PASSED, 100% match, auto-approved" : "FAILED, " + exc + " exception(s), sent to approver") + " | " + names.length + " file(s)", time: nowTxt() });
   });
   return { clean, exc };
 }
