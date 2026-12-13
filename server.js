@@ -99,6 +99,146 @@ If there are no exceptions, return an empty exceptions array and overall_result 
   throw new Error(lastErr + (/quota|rate|429/i.test(lastErr) ? " (free daily limit reached, try later or use smaller files)" : ""));
 }
 
+// ===== AUTO-RUN: pick sample + evidence files from a OneDrive folder and run the controls with no clicks =====
+// Folder layout:  <root>/<Process name>/<Control ID>/  with either
+//   (a) sub-folders "Sample" and "Evidence", or (b) files whose names contain "sample" / "evidence".
+const ONEDRIVE_LINK = process.env.ONEDRIVE_LINK || "";   // the "Anyone with the link" share URL of the root folder (set in Render, not in code)
+const OD_API = process.env.ONEDRIVE_API || "https://api.onedrive.com/v1.0";
+const AUTO_KEY = process.env.AUTO_KEY || "";              // secret used by the daily scheduler URL
+const AUTO_DAILY_AT = process.env.AUTO_DAILY_AT || "";    // optional "HH:MM" in UTC, e.g. 00:30 (only works while the server is awake)
+const AUTO_LOG_FILE = process.env.AUTO_LOG_FILE || path.join(__dirname, "auto_log.json");
+let XLSX = null; try { XLSX = require("./xlsx.full.min.js"); } catch (e) { console.error("Excel reader not loaded on server:", e.message); }
+let autoRunning = false, autoLast = null, autoLog = [];
+try { autoLog = JSON.parse(fs.readFileSync(AUTO_LOG_FILE, "utf8")); } catch (e) {}
+const nm = s => String(s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+const nowTxt = () => new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata" });
+function logAuto(control, result, message) { autoLog.push({ at: nowTxt(), control, result, message: String(message).slice(0, 300) }); autoLog = autoLog.slice(-200); try { fs.writeFileSync(AUTO_LOG_FILE, JSON.stringify(autoLog)); } catch (e) {} }
+function odToken(l) { return "u!" + Buffer.from(l).toString("base64").replace(/=+$/, "").replace(/\//g, "_").replace(/\+/g, "-"); }
+async function odList(parts) {
+  const p = parts.length ? ":/" + parts.map(encodeURIComponent).join("/") + ":" : "";
+  let url = `${OD_API}/shares/${odToken(ONEDRIVE_LINK)}/root${p}/children?$top=200`, out = [];
+  while (url) {
+    const r = await fetch(url);
+    if (!r.ok) {
+      const t = await r.text().catch(() => "");
+      throw new Error(`OneDrive ${r.status} while opening '${parts.join("/") || "root"}'. ` + (r.status === 401 || r.status === 403 ? "Share the folder as 'Anyone with the link can view'." : r.status === 404 ? "Folder not found - check the folder name." : t.slice(0, 120)));
+    }
+    const j = await r.json(); out.push(...(j.value || [])); url = j["@odata.nextLink"] || null;
+  }
+  return out;
+}
+async function odGet(it) {
+  const u = it["@content.downloadUrl"]; if (!u) throw new Error("No download link for " + it.name);
+  const r = await fetch(u); if (!r.ok) throw new Error("Could not download " + it.name + " (" + r.status + ")");
+  return Buffer.from(await r.arrayBuffer());
+}
+function csvParse(t) {
+  const rows = []; let r = [], c = "", q = false;
+  for (let i = 0; i < t.length; i++) {
+    const ch = t[i];
+    if (q) { if (ch === '"') { if (t[i + 1] === '"') { c += '"'; i++; } else q = false; } else c += ch; }
+    else if (ch === '"') q = true; else if (ch === ",") { r.push(c); c = ""; }
+    else if (ch === "\n" || ch === "\r") { if (ch === "\r" && t[i + 1] === "\n") i++; r.push(c); c = ""; if (r.some(x => x !== "")) rows.push(r); r = []; }
+    else c += ch;
+  }
+  if (c !== "" || r.length) { r.push(c); if (r.some(x => x !== "")) rows.push(r); }
+  return rows;
+}
+function toTable(name, buf) {
+  let rows;
+  if (/\.(xlsx|xlsm|xls)$/i.test(name)) {
+    if (!XLSX) throw new Error("Excel reader is not available on the server (xlsx.full.min.js missing)");
+    const wb = XLSX.read(buf, { type: "buffer" }), ws = wb.Sheets[wb.SheetNames[0]];
+    rows = XLSX.utils.sheet_to_json(ws, { header: 1, raw: false, defval: "", blankrows: false });
+  } else rows = csvParse(buf.toString("utf8").replace(/^\uFEFF/, ""));
+  while (rows.length > 1 && rows[0].filter(x => String(x).trim()).length < 2) rows.shift();
+  const headers = (rows.shift() || []).map((x, i) => String(x).trim() || "Column " + (i + 1));
+  return { name, headers, rows: rows.map(r => headers.map((_, i) => String(r[i] == null ? "" : r[i]).trim())) };
+}
+const BAD = /EXCEPTION|NOT FOUND|FAIL/i;
+function excCount(r) {
+  if (!r) return 0; const j = r.ai || {}; let n = 0;
+  (j.records || []).forEach(x => { if (Object.keys(x).some(k => k !== "Remarks" && BAD.test(String(x[k] == null ? "" : x[k])))) n++; });
+  return Math.max(n, (j.exceptions || []).length);
+}
+function isCleanRun(r) {
+  const j = (r && r.ai) || {}, o = String(j.overall_result || "");
+  if (!/PASS/i.test(o) || /FAIL/i.test(o)) return false;
+  return (j.records || []).length > 0 && excCount(r) === 0;
+}
+const procMatch = (name, procs) => {
+  const n = nm(name); let hit = procs.filter(p => nm(p) === n);
+  if (!hit.length) hit = procs.filter(p => nm(p).startsWith(n) || n.startsWith(nm(p)));
+  return hit.length === 1 ? hit[0] : null;
+};
+function mutate(id, fn) { // re-read the shared state, change one control, save
+  const controls = JSON.parse(state.aglius_controls || "[]"), events = JSON.parse(state.aglius_events || "[]");
+  const c = controls.find(x => x.id === id); if (!c) return;
+  fn(c, events);
+  state.aglius_controls = JSON.stringify(controls); state.aglius_events = JSON.stringify(events.slice(-500)); persist();
+}
+async function autoOne(c, ctx, opts) {
+  const folder = ctx.rootDirs.find(d => nm(d.name) === nm(c.process)) || ctx.rootDirs.find(d => nm(d.name) && (nm(c.process).startsWith(nm(d.name)) || nm(d.name).startsWith(nm(c.process))));
+  if (!folder) return { skipped: "No folder named '" + c.process + "' in OneDrive" };
+  if (!ctx.cache[folder.name]) ctx.cache[folder.name] = (await odList([folder.name])).filter(x => x.folder);
+  const cf = ctx.cache[folder.name].find(d => nm(d.name) === nm(c.id)) || ctx.cache[folder.name].find(d => nm(d.name).startsWith(nm(c.id)));
+  if (!cf) return { skipped: "No folder for control " + c.id + " inside " + folder.name };
+  const L = await odList([folder.name, cf.name]);
+  const sub = rx => L.find(x => x.folder && rx.test(x.name));
+  const sd = sub(/^sample/i), ed = sub(/^evidence/i);
+  const okf = a => a.filter(x => x.file && /\.(xlsx|xlsm|xls|csv)$/i.test(x.name)).sort((a, b) => String(b.lastModifiedDateTime).localeCompare(String(a.lastModifiedDateTime)));
+  const samples = okf(sd ? await odList([folder.name, cf.name, sd.name]) : L.filter(x => /sample/i.test(x.name)));
+  const evids = okf(ed ? await odList([folder.name, cf.name, ed.name]) : L.filter(x => /evidence/i.test(x.name)));
+  if (!samples.length) return { skipped: "No sample file (xlsx/csv) found in the folder" };
+  if (!evids.length) return { skipped: "No evidence file (xlsx/csv) found in the folder" };
+  const sample = samples[0], ev = evids.slice(0, 5);
+  const sig = [sample, ...ev].map(x => x.name + "|" + x.lastModifiedDateTime + "|" + x.size).join(";");
+  if (!opts.force && c.autoSig === sig) return { skipped: "No new files since the last auto-run" };
+  const sT = toTable(sample.name, await odGet(sample));
+  const eT = []; for (const f of ev) eT.push(toTable(f.name, await odGet(f)));
+  const j = await runAI({ prompt: c.testingPrompt, control: c.raw || { "Control ID": c.id, Risk: c.risk }, sample: sT, evidence: eT });
+  const run = { at: nowTxt(), mode: "llm", model: MODEL, prompt: c.testingPrompt, sampleName: sample.name, evidenceNames: ev.map(x => x.name), ai: j, total: (j.records || []).length, matched: 0, exceptions: (j.exceptions || []).length, rows: [], auto: true, source: "OneDrive" };
+  const clean = isCleanRun(run), exc = clean ? 0 : excCount(run);
+  mutate(c.id, (x, events) => {
+    x.lastRun = run; x.status = clean ? "Passed" : "Pending Approval"; x.exceptions = exc; x.autoSig = sig;
+    x.approval = clean ? { status: "Auto-Approved", note: "100% match - no exceptions found. Approver review not required.", by: "System (auto-run)", at: nowTxt() } : { status: "Pending Approval", note: "", by: "", at: nowTxt() };
+    (x.approvalLog = x.approvalLog || []).push({ ...x.approval, note: clean ? x.approval.note : "Automated run from OneDrive submitted for approval" });
+    x.autoRun = { at: nowTxt(), ok: true, message: clean ? "Passed - 100% match (auto-approved)" : "Failed - " + exc + " exception(s), sent to approver", files: [sample.name, ...ev.map(f => f.name)] };
+    events.push({ id: c.id, event: "Auto-run (OneDrive): " + (clean ? "PASSED, 100% match, auto-approved" : "FAILED, " + exc + " exception(s), sent to approver") + " | " + sample.name, time: nowTxt() });
+  });
+  return { clean, exc };
+}
+async function runAutoAll(opts) {
+  opts = opts || {};
+  if (autoRunning) return; autoRunning = true;
+  const sum = { tested: 0, passed: 0, failed: 0, skipped: 0, errors: 0 };
+  autoLast = { startedAt: nowTxt(), running: true, trigger: opts.trigger || "manual" };
+  try {
+    if (!ONEDRIVE_LINK) throw new Error("ONEDRIVE_LINK is not set on the server.");
+    if (!API_KEY) throw new Error("GEMINI_API_KEY is not set on the server.");
+    const controls = JSON.parse(state.aglius_controls || "[]");
+    const ctx = { rootDirs: (await odList([])).filter(x => x.folder), cache: {} };
+    for (const c of controls) {
+      if (opts.only && c.id !== opts.only) continue;
+      if (!c.testingPrompt || !c.process) continue;
+      try {
+        const r = await autoOne(c, ctx, opts);
+        if (r.skipped) { sum.skipped++; mutate(c.id, x => { x.autoRun = { at: nowTxt(), ok: null, message: r.skipped }; }); logAuto(c.id, "skipped", r.skipped); }
+        else { sum.tested++; r.clean ? sum.passed++ : sum.failed++; logAuto(c.id, r.clean ? "passed" : "failed", r.clean ? "100% match, auto-approved" : r.exc + " exception(s), sent to approver"); }
+      } catch (e) { sum.errors++; mutate(c.id, x => { x.autoRun = { at: nowTxt(), ok: false, message: e.message }; }); logAuto(c.id, "error", e.message); }
+    }
+    autoLast = { ...autoLast, running: false, finishedAt: nowTxt(), summary: sum };
+  } catch (e) { logAuto("-", "error", e.message); autoLast = { ...autoLast, running: false, finishedAt: nowTxt(), summary: sum, error: e.message }; }
+  autoRunning = false;
+}
+let _dailyDone = "";
+if (AUTO_DAILY_AT) setInterval(() => { const d = new Date(), hm = d.toISOString().slice(11, 16), day = d.toISOString().slice(0, 10); if (hm === AUTO_DAILY_AT && _dailyDone !== day) { _dailyDone = day; runAutoAll({ trigger: "daily timer" }).catch(() => {}); } }, 30000);
+async function autoBrowse() {
+  const root = await odList([]), tree = [];
+  for (const d of root.filter(x => x.folder)) { const kids = await odList([d.name]); tree.push({ folder: d.name, children: kids.map(k => (k.folder ? "[folder] " : "") + k.name) }); }
+  return { rootFiles: root.filter(x => !x.folder).map(x => x.name), tree };
+}
+
 function authOk(req) {
   if (!ACCESS_CODE) return true;
   const m = /(?:^|;\s*)ifc_access=([^;]+)/.exec(req.headers.cookie || "");
@@ -117,8 +257,17 @@ const server = http.createServer(async (req, res) => {
       }
       res.writeHead(401, { "Content-Type": "text/html" }); return res.end(LOGIN.replace("Enter the access code to continue.", "<span style=color:#b2433b>Wrong code. Try again.</span>"));
     }
+    if (u.pathname === "/api/auto/run") { // scheduler / Run-now button
+      const keyOk = AUTO_KEY && u.searchParams.get("key") === AUTO_KEY;
+      if (!keyOk && !authOk(req)) return send(res, 401, { error: "Not allowed" });
+      if (autoRunning) return send(res, 200, { started: false, running: true });
+      runAutoAll({ force: u.searchParams.get("force") === "1", only: u.searchParams.get("control") || "", trigger: keyOk ? "scheduler" : "manual" }).catch(e => console.error(e));
+      return send(res, 202, { started: true });
+    }
     if (!authOk(req)) { res.writeHead(200, { "Content-Type": "text/html" }); return res.end(LOGIN); }
 
+    if (u.pathname === "/api/auto/status") return send(res, 200, { configured: !!ONEDRIVE_LINK, ai: !!API_KEY, excel: !!XLSX, running: autoRunning, last: autoLast, dailyAt: AUTO_DAILY_AT, log: autoLog.slice(-40).reverse() });
+    if (u.pathname === "/api/auto/browse") { try { return send(res, 200, await autoBrowse()); } catch (e) { return send(res, 200, { error: e.message }); } }
     if (u.pathname === "/api/health") return send(res, 200, { ok: true, ai: !!API_KEY, model: MODEL });
     if (u.pathname === "/api/state") {
       if (req.method === "GET") return send(res, 200, state);
