@@ -127,7 +127,7 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:var(--ink)!import
 <main class="main">
 <div class="top">
 <div><div class="title" id="pageTitle">IFC Dashboard</div><div class="sub">ADL · Internal Financial Controls</div></div>
-<div class="rolebox"><span class="avatar" id="roleAvatar">CO</span>Demo login
+<div class="rolebox"><span class="avatar" id="roleAvatar">CO</span>Login
 <select id="role">
 <option>Control Owner</option><option>Control Approver</option><option>CXO</option><option>Admin</option>
 </select></div>
@@ -558,7 +558,7 @@ function autoImportRcm(fileName,rows){
  rows.forEach(x=>{let p=matchProcess(x.procVal,ps);if(p){(groups[p]=groups[p]||[]).push(x)}else{let k=x.procVal||"";skippedMap[k]=(skippedMap[k]||0)+1}});
  let mapped=[],files=getRcmFiles();
  Object.keys(groups).forEach(proc=>{let list=groups[proc],seq=controls.filter(c=>c.process===proc).length;
-  list.forEach(x=>{if(!x.id)x.id=proc.replace(/[^A-Za-z0-9]/g,"").slice(0,4).toUpperCase()+"-"+String(++seq).padStart(3,"0");let i=controls.findIndex(c=>c.id===x.id);let n={...x,process:proc,status:"Pending",exceptions:0};delete n.procVal;if(i>=0){let u={...x,process:proc};delete u.procVal;controls[i]={...controls[i],...u}}else controls.push(n)});
+  list.forEach(x=>{if(!x.id)x.id=proc.replace(/[^A-Za-z0-9]/g,"").slice(0,4).toUpperCase()+"-"+String(++seq).padStart(3,"0");let i=controls.findIndex(c=>c.id===x.id);let n={...x,process:proc,status:"Pending",exceptions:0};delete n.procVal;if(i>=0){let u={...x,process:proc};delete u.procVal;controls[i]={...controls[i],...u}}else{let sp=getPrompts()[n.id];if(sp&&sp.prompt)n.testingPrompt=sp.prompt;controls.push(n)}});
   files.push({fileName:fileName,process:proc,count:list.length,uploadedAt:new Date().toLocaleString()});mapped.push({process:proc,count:list.length})});
  let skipped=Object.keys(skippedMap).map(k=>({value:k,count:skippedMap[k]}));
  setRcmFiles(files);rcmReport={fileName,mapped,skipped};rcmPending=null;renderAll();
@@ -573,7 +573,7 @@ function renderAdminControls(){renderCtlView("admin")}
 function renderControls(){renderCtlView("owner")}
 function renderCtlView(k){
  let st=ctlState[k],procs=[...new Set(controls.map(c=>c.process).filter(Boolean))].sort();
- document.getElementById(ctlHost[k]).innerHTML=`<div class="panel"><div class="ctl-bar"><input id="${k}Q" placeholder="Search controls..." value="${esc(st.q)}"><select id="${k}Proc"><option value="">All processes</option>${procs.map(v=>`<option ${v===st.proc?"selected":""}>${esc(v)}</option>`).join("")}</select><span class="cnt" id="${k}Cnt"></span>${k==="admin"?`<button class="btn secondary" onclick="go('admin-rcm')">+ Upload RCM</button><button class="btn danger" onclick="resetRcm()" title="Removes the uploaded RCM and its controls. Processes are kept.">Reset</button>`:""}</div><div id="${k}Body" style="overflow-x:auto"></div></div>`;
+ document.getElementById(ctlHost[k]).innerHTML=`<div class="panel"><div class="ctl-bar"><input id="${k}Q" placeholder="Search controls..." value="${esc(st.q)}"><select id="${k}Proc"><option value="">All processes</option>${procs.map(v=>`<option ${v===st.proc?"selected":""}>${esc(v)}</option>`).join("")}</select><span class="cnt" id="${k}Cnt"></span>${k==="admin"?`<button class="btn secondary" onclick="openPrompts()" title="All testing prompts, ready to copy">Saved Prompts</button><button class="btn secondary" onclick="go('admin-rcm')">+ Upload RCM</button><button class="btn danger" onclick="resetRcm()" title="Removes the uploaded RCM and its controls. Processes are kept.">Reset</button>`:""}</div><div id="${k}Body" style="overflow-x:auto"></div></div>`;
  document.getElementById(k+"Q").oninput=e=>{st.q=e.target.value;st.page=1;fillCtl(k)};
  document.getElementById(k+"Proc").onchange=e=>{st.proc=e.target.value;st.page=1;fillCtl(k)};
  fillCtl(k);
@@ -772,7 +772,19 @@ async function resetAll(){
  try{await fetch("/api/auto/clearlog",{method:"POST"})}catch(e){}
  renderAll();pushState();toast("Everything has been reset")}
 function renderProcList(){let ps=getProcs();document.getElementById("procList").innerHTML=ps.map(p=>`<div class="process-mini">${esc(p)}</div>`).join("")||'<div class="process-mini">None yet</div>'}
-function renderAll(){renderProcList();renderAdminProcesses();renderAdminRcm();renderAdminControls();renderHome();renderControls();renderApprover();renderManager();renderCxo();renderHistory();save()}
+/* ---- Saved testing prompts: kept separately, so Reset and Reset All never erase them ---- */
+function getPrompts(){try{return JSON.parse(localStorage.getItem("aglius_prompts"))||{}}catch(e){return{}}}
+function syncPrompts(){let p=getPrompts(),ch=false;controls.forEach(c=>{if(c.testingPrompt&&(!p[c.id]||p[c.id].prompt!==c.testingPrompt)){p[c.id]={process:c.process,prompt:c.testingPrompt,at:new Date().toLocaleString()};ch=true}});if(ch)try{localStorage.setItem("aglius_prompts",JSON.stringify(p))}catch(e){}}
+let _pl=[];
+function copyText(t,msg){let done=()=>toast(msg||"Copied");try{navigator.clipboard.writeText(t).then(done,()=>{fbCopy(t);done()})}catch(e){fbCopy(t);done()}}
+function fbCopy(t){let a=document.createElement("textarea");a.value=t;a.style.cssText="position:fixed;left:-999px";document.body.appendChild(a);a.select();try{document.execCommand("copy")}catch(e){}a.remove()}
+function copyPrompt(i){let x=_pl[i];if(x)copyText(x.prompt,"Prompt for "+x.id+" copied")}
+function copyAllPrompts(){copyText(_pl.map(x=>x.id+" ("+x.process+")\n"+x.prompt).join("\n\n----------\n\n"),"All prompts copied")}
+function openPrompts(){syncPrompts();let p=getPrompts();_pl=Object.keys(p).map(id=>({id,process:p[id].process||"",prompt:p[id].prompt,at:p[id].at||""})).sort((a,b)=>(a.process+a.id).localeCompare(b.process+b.id));
+ document.getElementById("procTitle").textContent="Saved Testing Prompts ("+_pl.length+")";
+ document.getElementById("procBody").innerHTML=_pl.length?`<div class="toolbar" style="margin-bottom:10px"><span class="muted">Saved separately from the controls. Reset and Reset All do not remove them, and they are re-applied when the same control ID is uploaded again.</span><button class="btn primary export" onclick="copyAllPrompts()">Copy all</button></div><div style="overflow-x:auto"><table class="table"><tr><th>Control</th><th>Process</th><th>Testing prompt</th><th></th></tr>${_pl.map((x,i)=>`<tr><td><b>${esc(x.id)}</b></td><td><span class="tag">${esc(x.process)}</span></td><td style="white-space:pre-wrap;min-width:360px;line-height:1.45">${esc(x.prompt)}<div class="ar-sub">Saved ${esc(x.at)}</div></td><td><button class="btn secondary" style="padding:4px 10px;font-size:11px" onclick="copyPrompt(${i})">Copy</button></td></tr>`).join("")}</table></div>`:'<div class="empty">No prompts saved yet. Add a testing prompt to a control under Controls, Manage.</div>';
+ document.getElementById("procBg").classList.add("show")}
+function renderAll(){syncPrompts();renderProcList();renderAdminProcesses();renderAdminRcm();renderAdminControls();renderHome();renderControls();renderApprover();renderManager();renderCxo();renderHistory();save()}
 renderAll();
 syncRole();showPage(curPage()||(inAdmin()?"admin-processes":"home"));
 </script>
