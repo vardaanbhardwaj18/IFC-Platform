@@ -57,6 +57,7 @@ Respond ONLY with JSON of this shape:
  "records":[{"<column>":"value", ...}],  // one object per sample record, using exactly the columns above; use values like "MATCHED", "EXCEPTION", "NOT FOUND"
  "exceptions":[{"record":"","failed_field":"","system_value":"","evidence_value":"","variance":"","reason":""}]}
 REMARKS RULES: every record must have a "Remarks" value written in plain, simple English for a non-technical finance person. No jargon, no formulas, no column names in code style. For a record with no issue write "All checks passed. No issue found." For a record with one or more exceptions explain in one or two short sentences what is wrong, what the correct value should be, and the rupee or unit difference, for example: "The customer was charged 2.25% interest, but the contract says 2.5% for a 3-month delay. So INR 1,312.50 too little was charged." Use the same plain wording in the "reason" field of exceptions.
+LINKING RULES: the evidence files were uploaded at about the same time as the sample file and belong to it. Work out yourself how each sample record links to the evidence for THIS control, using the control description and the testing prompt. For example in Accounts Payable each PO number in the sample must be found in the GRN and in the Invoice (PDF or image) and the vendor, quantity and amount must agree; in other controls the linking key will be different (item ID, contract number, customer, employee and so on). Identify the linking key(s), search every evidence file (Excel, PDF, image, text) for every sample record, check each type of document the control requires, and report NOT FOUND when a required document or record is missing. Ignore evidence files that are unrelated to the control.
 If there are no exceptions, return an empty exceptions array and overall_result PASSED.`;
   const user = JSON.stringify({
     testing_prompt: payload.prompt,
@@ -231,7 +232,7 @@ function mutate(id, fn) { // re-read the shared state, change one control, save
   fn(c, events);
   state.aglius_controls = JSON.stringify(controls); state.aglius_events = JSON.stringify(events.slice(-500)); persist();
 }
-function pushHist(x, e) { (x.autoHistory = x.autoHistory || []).push({ at: nowTxt(), ...e }); x.autoHistory = x.autoHistory.slice(-15); }
+function pushHist(x, e) { (x.autoHistory = x.autoHistory || []).push({ at: nowTxt(), ...e }); x.autoHistory = x.autoHistory.slice(-30); }
 const MIMES = { pdf: "application/pdf", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp" };
 async function autoOne(c, ctx, opts) {
   // Layout:  <root>/<Process>/Sample/*  and  <root>/<Process>/Evidence/*   (a <Control ID>/ folder inside the process folder is used first if it exists)
@@ -266,29 +267,47 @@ async function autoOne(c, ctx, opts) {
   todo.sort((p, q) => created(p).localeCompare(created(q)));   // oldest new file first
   todo = todo.slice(0, 5);                                       // max 5 new files per cycle (protects the free AI limit); the rest go next cycle
   if (!todo.length) return { skipped: NONEW };
-  // evidence: tables are parsed here; PDFs and images are attached for the AI to read directly (read once, used for every new sample file)
-  const evid = []; let inlineBytes = 0;
-  for (const f of usedE) {
-    const e = ext(f.name), buf = await odGet(f);
-    if (isTab(f.name)) evid.push(toTable(f.name, buf));
-    else if (e === "txt") evid.push({ name: f.name, text: buf.toString("utf8") });
-    else { inlineBytes += buf.length; if (inlineBytes > 15 * 1024 * 1024) { eIgnored.push(f.name + " (too large)"); continue; } evid.push({ name: f.name, inline: { mime: MIMES[e], data: buf.toString("base64") } }); }
+  // Linking by time: a Sample file is tested with the Evidence files uploaded close to the same date and time (default +/- 6 hours).
+  // It waits a few minutes after the last related upload (default 3) so late PDFs are included. If no evidence has arrived yet, it keeps waiting.
+  const WIN = Number(process.env.EVIDENCE_WINDOW_HOURS || 6) * 3600000, SETTLE = Number(process.env.EVIDENCE_SETTLE_MINUTES || 3) * 60000;
+  const tms = x => Date.parse(x.createdDateTime || x.lastModifiedDateTime) || 0;
+  const evCache = new Map(), eIgn = [];
+  async function loadEv(list) { // tables are parsed here; PDFs and images are attached for the AI to read directly
+    const out = []; let inlineBytes = 0;
+    for (const f of list) {
+      if (!evCache.has(f.id)) { const e = ext(f.name), buf = await odGet(f); evCache.set(f.id, { e, buf, tab: isTab(f.name) ? toTable(f.name, buf) : null }); }
+      const { e, buf, tab } = evCache.get(f.id);
+      if (tab) out.push(tab);
+      else if (e === "txt") out.push({ name: f.name, text: buf.toString("utf8") });
+      else { inlineBytes += buf.length; if (inlineBytes > 15 * 1024 * 1024) { eIgn.push(f.name + " (too large)"); continue; } out.push({ name: f.name, inline: { mime: MIMES[e], data: buf.toString("base64") } }); }
+    }
+    return out;
   }
-  const ign = [...sIgnored, ...eIgnored];
-  let n = 0, passedN = 0, failedN = 0, lastExc = 0, lastClean = false;
+  const whenTxt = x => new Date(tms(x)).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" });
+  let n = 0, passedN = 0, failedN = 0, lastExc = 0, lastClean = false; const waiting = [];
   for (const f of todo) {
     try {
+      const st = tms(f);
+      let near = eFiles.filter(e => Math.abs(tms(e) - st) <= WIN).sort((p, q) => Math.abs(tms(p) - st) - Math.abs(tms(q) - st)).slice(0, 10);
+      if (opts.force && !near.length) near = usedE;
+      if (!opts.force) {
+        if (!near.length) { waiting.push(f.name + " (uploaded " + whenTxt(f) + "): waiting for evidence uploaded within " + (WIN / 3600000) + " hour(s) of it"); continue; }
+        const last = Math.max(st, ...near.map(tms));
+        if (nowMs - last < SETTLE) { waiting.push(f.name + " (uploaded " + whenTxt(f) + "): waiting a few minutes for more evidence to finish uploading"); continue; }
+      }
+      const evid = await loadEv(near);
+      const ign = [...sIgnored, ...eIgnored, ...eIgn];
       const sample = toTable(f.name, await odGet(f));
       const j = await runAI({ prompt: c.testingPrompt, control: c.raw || { "Control ID": c.id, Risk: c.risk }, sample, extraSamples: [], evidence: evid });
-      const names = [f.name, ...usedE.map(x => x.name)];
-      const run = { at: nowTxt(), mode: "llm", model: MODEL, prompt: c.testingPrompt, sampleName: sample.name, evidenceNames: usedE.map(x => x.name), ai: j, total: (j.records || []).length, matched: 0, exceptions: (j.exceptions || []).length, rows: [], auto: true, source: "OneDrive" };
+      const names = [f.name, ...near.map(x => x.name)];
+      const run = { at: nowTxt(), mode: "llm", model: MODEL, prompt: c.testingPrompt, sampleName: sample.name, evidenceNames: near.map(x => x.name), ai: j, total: (j.records || []).length, matched: 0, exceptions: (j.exceptions || []).length, rows: [], auto: true, source: "OneDrive" };
       const clean = isCleanRun(run), exc = clean ? 0 : excCount(run);
       mutate(c.id, (x, events) => {
         (x.autoDone = x.autoDone || {})[f.id] = created(f); if (x.autoFail) delete x.autoFail[f.id];
         x.lastRun = run; x.status = clean ? "Passed" : "Pending Approval"; x.exceptions = exc;
         x.approval = clean ? { status: "Auto-Approved", note: "100% match - no exceptions found. Approver review not required.", by: "System (auto-run)", at: nowTxt() } : { status: "Pending Approval", note: "", by: "", at: nowTxt() };
         (x.approvalLog = x.approvalLog || []).push({ ...x.approval, note: clean ? x.approval.note : "Automated run from OneDrive submitted for approval (" + f.name + ")" });
-        x.autoRun = { at: nowTxt(), ok: true, result: clean ? "passed" : "failed", message: "New sample file " + f.name + ": " + (clean ? "Passed - 100% match (auto-approved)" : "Failed - " + exc + " exception(s), sent to approver") + (ign.length ? ". Ignored unsupported file(s): " + ign.join(", ") : ""), files: names, exceptions: exc };
+        x.autoRun = { at: nowTxt(), ok: true, result: clean ? "passed" : "failed", message: "Sample " + f.name + " (uploaded " + whenTxt(f) + ") tested with " + near.length + " evidence file(s) from the same time: " + (clean ? "Passed - 100% match (auto-approved)" : "Failed - " + exc + " exception(s), sent to approver") + (ign.length ? ". Ignored unsupported file(s): " + ign.join(", ") : ""), files: names, exceptions: exc };
         pushHist(x, { result: x.autoRun.result, message: x.autoRun.message, files: names, exceptions: exc, routed: clean ? "Auto-approved (skipped approver)" : "Sent to Control Approver" });
         events.push({ id: c.id, event: "Auto-run (OneDrive, file " + f.name + "): " + (clean ? "PASSED, 100% match, auto-approved" : "FAILED, " + exc + " exception(s), sent to approver") + " | " + names.length + " file(s)", time: nowTxt() });
       });
@@ -299,6 +318,7 @@ async function autoOne(c, ctx, opts) {
       break;
     }
   }
+  if (!n && waiting.length) return { skipped: "Waiting: " + waiting.join(" | ") };
   return { clean: lastClean, exc: lastExc, n, passedN, failedN };
 }
 async function runAutoAll(opts) {
@@ -350,10 +370,11 @@ function pageAddon() {
       var h;
       if (!j.msConfigured) h = '<b style="color:#b2433b">Microsoft app not set up.</b> Add <code>MS_CLIENT_ID</code> and <code>MS_CLIENT_SECRET</code> in Render, Environment, then redeploy.';
       else if (!j.msConnected) h = '<b style="color:#b2433b">OneDrive is not connected.</b> <button class="btn primary" style="padding:5px 12px;font-size:12px;margin-left:8px" onclick="location.href=\'/api/ms/login\'">Connect OneDrive</button>';
-      else h = '<b style="color:#2c7a58">OneDrive connected</b>' + (j.msFolder ? ' <span class="muted">(folder: ' + esc(j.msFolder) + ')</span>' : '') + ' <button class="btn secondary" style="padding:4px 10px;font-size:11px;margin-left:8px" onclick="location.href=\'/api/ms/login\'">Reconnect</button> <a href="/api/auto/browse" target="_blank" style="font-size:12px;margin-left:8px">Show folders the server can see</a>';
+      else h = "";
       ["autoPanel", "autoruns"].forEach(function (id) {
         var t = document.getElementById(id); if (!t) return;
         var old = t.querySelector(".msBar"); if (old) old.remove();
+        if (!h) return;
         var d = document.createElement("div"); d.className = "msBar";
         d.style.cssText = "background:#f7f4ea;border:1px solid #dcd8cc;border-left:4px solid #b08a4a;padding:10px 14px;margin:0 0 12px;font-size:13px";
         d.innerHTML = h;
