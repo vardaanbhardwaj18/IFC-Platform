@@ -370,8 +370,8 @@ if (AUTO_DAILY_AT) setInterval(() => { const d = new Date(), hm = d.toISOString(
 // Watcher: every AUTO_POLL_SECONDS (default 60) look for NEW sample files in OneDrive and test only those. Set to 0 to turn off.
 const AUTO_POLL_S = Number(process.env.AUTO_POLL_SECONDS || 60);
 const SETTINGS_FILE = process.env.AUTO_SETTINGS_FILE || path.join(__dirname, "auto_settings.json");
-let mode = process.env.AUTO_MODE === "auto" ? "auto" : "manual";   // "manual": all automation is off. "auto": folder is scanned and tested automatically.
-try { const sv = JSON.parse(fs.readFileSync(SETTINGS_FILE, "utf8")); if (sv.mode === "auto" || sv.mode === "manual") mode = sv.mode; } catch (e) {}
+let mode = process.env.AUTO_MODE === "manual" ? "manual" : "auto";   // "manual": all automation is off. "auto": folder is scanned and tested automatically.
+// The server always starts in Automatic mode (a saved Manual choice is no longer restored on restart).
 function setMode(m) { mode = m === "auto" ? "auto" : "manual"; try { fs.writeFileSync(SETTINGS_FILE, JSON.stringify({ mode })); } catch (e) {} }
 if (AUTO_POLL_S > 0) setInterval(() => { if (mode !== "auto" || autoRunning || !MS_ID || !MS_SECRET || !msRefresh || !API_KEY) return; runAutoAll({ trigger: "auto-watch" }).catch(() => {}); }, AUTO_POLL_S * 1000);
 async function autoBrowse() {
