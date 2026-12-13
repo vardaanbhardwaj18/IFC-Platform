@@ -3,6 +3,7 @@
 const http = require("http");
 const fs = require("fs");
 const path = require("path");
+const crypto = require("crypto");
 
 const PORT = process.env.PORT || 3000;
 const API_KEY = process.env.GEMINI_API_KEY || "";
@@ -38,6 +39,7 @@ function send(res, code, obj) {
   res.writeHead(code, { "Content-Type": "application/json" });
   res.end(body);
 }
+function sendHtml(res, code, html) { res.writeHead(code, { "Content-Type": "text/html; charset=utf-8" }); res.end(html); }
 
 function trimFile(e) {
   if (e.inline) return { name: e.name, note: "This file is attached to the message as a separate document/image part. Read it directly." };
@@ -103,11 +105,9 @@ If there are no exceptions, return an empty exceptions array and overall_result 
   throw new Error(lastErr + (/quota|rate|429/i.test(lastErr) ? " (free daily limit reached, try later or use smaller files)" : ""));
 }
 
-// ===== AUTO-RUN: pick sample + evidence files from a OneDrive folder and run the controls with no clicks =====
-// Folder layout:  <root>/<Process name>/<Control ID>/  with either
-//   (a) sub-folders "Sample" and "Evidence", or (b) files whose names contain "sample" / "evidence".
-const ONEDRIVE_LINK = process.env.ONEDRIVE_LINK || "";   // the "Anyone with the link" share URL of the root folder (set in Render, not in code)
-const OD_API = process.env.ONEDRIVE_API || "https://api.onedrive.com/v1.0";
+// ===== AUTO-RUN: pick sample + evidence files from OneDrive (Microsoft sign-in) and run the controls with no clicks =====
+// Folder layout:  <OneDrive>/Documents/IFC/<Process name>/Sample/*  and  .../Evidence/*
+// (an optional <Control ID>/ folder inside the process folder, with its own Sample and Evidence, is used first if it exists)
 const AUTO_KEY = process.env.AUTO_KEY || "";              // secret used by the daily scheduler URL
 const AUTO_DAILY_AT = process.env.AUTO_DAILY_AT || "";    // optional "HH:MM" in UTC, e.g. 00:30 (only works while the server is awake)
 const AUTO_LOG_FILE = process.env.AUTO_LOG_FILE || path.join(__dirname, "auto_log.json");
@@ -117,71 +117,78 @@ try { autoLog = JSON.parse(fs.readFileSync(AUTO_LOG_FILE, "utf8")); } catch (e) 
 const nm = s => String(s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
 const nowTxt = () => new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata" });
 function logAuto(control, result, message) { autoLog.push({ at: nowTxt(), control, result, message: String(message).slice(0, 300) }); autoLog = autoLog.slice(-200); try { fs.writeFileSync(AUTO_LOG_FILE, JSON.stringify(autoLog)); } catch (e) {} }
-function odToken(l) { return "u!" + Buffer.from(l).toString("base64").replace(/=+$/, "").replace(/\//g, "_").replace(/\+/g, "-"); }
-let odMode = null, odLive = null, odLink = ONEDRIVE_LINK, odTried = [], odChainCache = null;
-const OD_HEAD = { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36", "Accept": "application/json, text/html;q=0.8,*/*;q=0.5" };
-function parseLive(u) { // find cid / item id / authkey inside an onedrive.live.com style address
-  try {
-    const x = new URL(u), rd = x.searchParams.get("redeem");
-    if (rd) return parseLive(Buffer.from(rd, "base64").toString("utf8"));
-    let cid = x.searchParams.get("cid"), id = x.searchParams.get("id") || x.searchParams.get("resid"), ak = x.searchParams.get("authkey") || "";
-    if (!cid && id && id.includes("!")) cid = id.split("!")[0];
-    if (cid && id) return { cid: cid.toLowerCase(), id, ak };
-  } catch (e) {}
-  return null;
+
+// ---- Microsoft sign-in (OAuth) and Graph ----
+const MS_ID = process.env.MS_CLIENT_ID || "", MS_SECRET = process.env.MS_CLIENT_SECRET || "";
+const MS_TENANT = process.env.MS_TENANT || "common";
+const MS_AUTH = process.env.MS_AUTH_BASE || "https://login.microsoftonline.com";
+const GRAPH = process.env.MS_GRAPH_BASE || "https://graph.microsoft.com/v1.0";
+const MS_SCOPE = "offline_access Files.Read.All";
+const MS_TOKEN_FILE = process.env.MS_TOKEN_FILE || path.join(__dirname, "ms_token.json");
+// where the IFC folder is inside OneDrive. By default tries Documents/IFC and then IFC. Set ONEDRIVE_PATH to force one.
+const ROOT_PATHS = process.env.ONEDRIVE_PATH ? [process.env.ONEDRIVE_PATH.replace(/^\/+|\/+$/g, "")] : ["Documents/IFC", "IFC"];
+let msRefresh = process.env.MS_REFRESH_TOKEN || "";   // optional: paste the token here (Render > Environment) so it survives restarts
+try { const t = JSON.parse(fs.readFileSync(MS_TOKEN_FILE, "utf8")); if (t && t.refresh) msRefresh = t.refresh; } catch (e) {}
+let msAccess = { token: "", exp: 0 }, odRoot = null;
+const msStates = new Map();
+function msRedirect(req) {
+  const base = (process.env.PUBLIC_URL || (String(req.headers["x-forwarded-proto"] || "http").split(",")[0] + "://" + req.headers.host)).replace(/\/+$/, "");
+  return base + "/api/auto/callback";
 }
-async function odChain() { // the short link plus every address it redirects to
-  if (odChainCache) return odChainCache;
-  const chain = [ONEDRIVE_LINK];
-  try {
-    let u = ONEDRIVE_LINK;
-    for (let i = 0; i < 6; i++) {
-      const p = parseLive(u); if (p && !odLive) odLive = p;
-      const r = await fetch(u, { redirect: "manual", headers: OD_HEAD }); const loc = r.headers.get("location");
-      odTried.push("link " + r.status + (loc ? " -> " + new URL(loc, u).host + new URL(loc, u).pathname.slice(0, 40) : ""));
-      if (!loc) break; u = new URL(loc, u).href; chain.push(u);
-      const q = parseLive(u); if (q && !odLive) odLive = q;
-    }
-  } catch (e) { odTried.push("resolve failed: " + e.message); }
-  return (odChainCache = chain);
+async function msTokenReq(params) {
+  const r = await fetch(`${MS_AUTH}/${MS_TENANT}/oauth2/v2.0/token`, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ client_id: MS_ID, client_secret: MS_SECRET, scope: MS_SCOPE, ...params }) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error("Microsoft sign-in error: " + String(j.error_description || j.error || r.status).split(/\r|\n/)[0].slice(0, 220));
+  if (j.refresh_token) { msRefresh = j.refresh_token; try { fs.writeFileSync(MS_TOKEN_FILE, JSON.stringify({ refresh: msRefresh, at: nowTxt() })); } catch (e) {} }
+  msAccess = { token: j.access_token, exp: Date.now() + (j.expires_in || 3600) * 1000 - 60000 };
+  return j;
 }
-function odUrl(mode, parts) {
-  const p = parts.length ? ":/" + parts.map(encodeURIComponent).join("/") + ":" : "";
-  if (mode === "live") return `${OD_API}/drives/${encodeURIComponent(odLive.cid)}/items/${encodeURIComponent(odLive.id)}${p}/children?$top=200` + (odLive.ak ? "&authkey=" + encodeURIComponent(odLive.ak) : "");
-  return `${OD_API}/shares/${odToken(odLink)}/root${p}/children?$top=200`;
+async function msToken() {
+  if (!MS_ID || !MS_SECRET) throw new Error("Microsoft app is not set up. Add MS_CLIENT_ID and MS_CLIENT_SECRET in Render > Environment.");
+  if (msAccess.token && Date.now() < msAccess.exp) return msAccess.token;
+  if (!msRefresh) throw new Error("OneDrive is not connected. Open the Control Owner dashboard (or Automated Runs) and click Connect OneDrive.");
+  await msTokenReq({ grant_type: "refresh_token", refresh_token: msRefresh });
+  return msAccess.token;
 }
-async function odPage(mode, parts) {
-  let url = odUrl(mode, parts), out = [];
+async function gf(url, tries) {
+  tries = tries || 0;
+  const r = await fetch(url, { headers: { Authorization: "Bearer " + await msToken() } });
+  if ((r.status === 429 || r.status >= 500) && tries < 2) { await new Promise(s => setTimeout(s, 2000 * (tries + 1))); return gf(url, tries + 1); }
+  return r;
+}
+const segs = a => a.map(encodeURIComponent).join("/");
+async function odPage(rootPath, parts) {
+  const full = [...rootPath.split("/"), ...parts].filter(Boolean);
+  let url = `${GRAPH}/me/drive/root:/${segs(full)}:/children?$top=200`, out = [];
   while (url) {
-    const r = await fetch(url, { headers: OD_HEAD });
+    const r = await gf(url);
     if (!r.ok) { const e = new Error("status " + r.status); e.status = r.status; e.body = await r.text().catch(() => ""); throw e; }
     const j = await r.json(); out.push(...(j.value || [])); url = j["@odata.nextLink"] || null;
   }
   return out;
 }
 async function odList(parts) {
-  const where = "'" + (parts.join("/") || "root") + "'";
-  let first = null;
+  const where = "'" + (parts.join("/") || ROOT_PATHS[0]) + "'";
   try {
-    if (odMode) return await odPage(odMode, parts);
-    // first call: try the share interface with the short link and with every address it redirects to, then the direct folder id
-    const chain = await odChain();
-    for (const l of chain) {
-      odLink = l;
-      try { const r = await odPage("shares", parts); odMode = "shares"; return r; } catch (e1) { first = first || e1; odTried.push("share interface (" + new URL(l).host + new URL(l).pathname.slice(0, 18) + ") " + (e1.status || e1.message)); }
-    }
-    if (odLive) { try { const r = await odPage("live", parts); odMode = "live"; return r; } catch (e2) { odTried.push("direct folder id " + (e2.status || e2.message)); } }
-    else odTried.push("no folder id (cid/id) found in the link");
-    throw first || new Error("failed");
+    if (odRoot !== null) return await odPage(odRoot, parts);
+    let lastE;
+    for (const rp of ROOT_PATHS) { try { const r = await odPage(rp, parts); odRoot = rp; return r; } catch (e) { lastE = e; if (e.status !== 404) throw e; } }
+    throw lastE;
   } catch (e) {
-    const st = e.status;
-    const tried = odTried.length ? " Tried: " + odTried.join("; ") + "." : "";
-    throw new Error(`OneDrive ${st || "error"} while opening ${where}.` + (st === 401 || st === 403 ? " OneDrive refused anonymous access." + tried + " Fix: in OneDrive choose Share > Embed on the IFC folder, copy the address inside src=\"...\" and put that in ONEDRIVE_LINK." : st === 404 ? " Folder not found - check the folder name." : tried + " " + String(e.body || e.message).slice(0, 120)));
+    if (e.status === 401) msAccess = { token: "", exp: 0 };
+    if (e.status) {
+      const msg = e.status === 401 ? "Microsoft refused the saved sign-in. Click Connect OneDrive again."
+        : e.status === 404 ? "Folder not found. Looked for: " + (odRoot !== null ? odRoot : ROOT_PATHS.join(" or ")) + (parts.length ? "/" + parts.join("/") : "") + ". Check the folder name, or set ONEDRIVE_PATH in Render."
+        : "Microsoft returned " + e.status + ": " + String(e.body || "").slice(0, 160);
+      throw new Error(`OneDrive ${e.status} while opening ${where}. ${msg}`);
+    }
+    throw e;
   }
 }
 async function odGet(it) {
-  const u = it["@content.downloadUrl"]; if (!u) throw new Error("No download link for " + it.name);
-  const r = await fetch(u, { headers: OD_HEAD }); if (!r.ok) throw new Error("Could not download " + it.name + " (" + r.status + ")");
+  const u = it["@microsoft.graph.downloadUrl"] || it["@content.downloadUrl"];
+  const r = u ? await fetch(u) : await gf(`${GRAPH}/me/drive/items/${encodeURIComponent(it.id)}/content`);
+  if (!r.ok) throw new Error("Could not download " + it.name + " (" + r.status + ")");
   return Buffer.from(await r.arrayBuffer());
 }
 function csvParse(t) {
@@ -218,11 +225,6 @@ function isCleanRun(r) {
   if (!/PASS/i.test(o) || /FAIL/i.test(o)) return false;
   return (j.records || []).length > 0 && excCount(r) === 0;
 }
-const procMatch = (name, procs) => {
-  const n = nm(name); let hit = procs.filter(p => nm(p) === n);
-  if (!hit.length) hit = procs.filter(p => nm(p).startsWith(n) || n.startsWith(nm(p)));
-  return hit.length === 1 ? hit[0] : null;
-};
 function mutate(id, fn) { // re-read the shared state, change one control, save
   const controls = JSON.parse(state.aglius_controls || "[]"), events = JSON.parse(state.aglius_events || "[]");
   const c = controls.find(x => x.id === id); if (!c) return;
@@ -288,8 +290,8 @@ async function runAutoAll(opts) {
   const sum = { tested: 0, passed: 0, failed: 0, skipped: 0, errors: 0 };
   autoLast = { startedAt: nowTxt(), running: true, trigger: opts.trigger || "manual" };
   try {
-    if (!ONEDRIVE_LINK) throw new Error("ONEDRIVE_LINK is not set on the server.");
     if (!API_KEY) throw new Error("GEMINI_API_KEY is not set on the server.");
+    await msToken(); // fails with a clear message if the Microsoft app is not set up or OneDrive is not connected
     const controls = JSON.parse(state.aglius_controls || "[]");
     const ctx = { rootDirs: (await odList([])).filter(x => x.folder), cache: {} };
     for (const c of controls) {
@@ -315,7 +317,34 @@ if (AUTO_DAILY_AT) setInterval(() => { const d = new Date(), hm = d.toISOString(
 async function autoBrowse() {
   const root = await odList([]), tree = [];
   for (const d of root.filter(x => x.folder)) { const kids = await odList([d.name]); tree.push({ folder: d.name, children: kids.map(k => (k.folder ? "[folder] " : "") + k.name) }); }
-  return { rootFiles: root.filter(x => !x.folder).map(x => x.name), tree };
+  return { oneDriveFolder: odRoot, rootFiles: root.filter(x => !x.folder).map(x => x.name), tree };
+}
+
+// Small script added to the page when it is served: shows "Connect OneDrive" / "connected" on the Automated Runs panel and page.
+function pageAddon() {
+  const f = function () {
+    var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); };
+    async function msBar() {
+      var j; try { var r = await fetch("/api/auto/status"); j = await r.json(); } catch (e) { return; }
+      var h;
+      if (!j.msConfigured) h = '<b style="color:#b2433b">Microsoft app not set up.</b> Add <code>MS_CLIENT_ID</code> and <code>MS_CLIENT_SECRET</code> in Render, Environment, then redeploy.';
+      else if (!j.msConnected) h = '<b style="color:#b2433b">OneDrive is not connected.</b> <button class="btn primary" style="padding:5px 12px;font-size:12px;margin-left:8px" onclick="location.href=\'/api/ms/login\'">Connect OneDrive</button>';
+      else h = '<b style="color:#2c7a58">OneDrive connected</b>' + (j.msFolder ? ' <span class="muted">(folder: ' + esc(j.msFolder) + ')</span>' : '') + ' <button class="btn secondary" style="padding:4px 10px;font-size:11px;margin-left:8px" onclick="location.href=\'/api/ms/login\'">Reconnect</button> <a href="/api/auto/browse" target="_blank" style="font-size:12px;margin-left:8px">Show folders the server can see</a>';
+      ["autoPanel", "autoruns"].forEach(function (id) {
+        var t = document.getElementById(id); if (!t) return;
+        var old = t.querySelector(".msBar"); if (old) old.remove();
+        var d = document.createElement("div"); d.className = "msBar";
+        d.style.cssText = "background:#f7f4ea;border:1px solid #dcd8cc;border-left:4px solid #b08a4a;padding:10px 14px;margin:0 0 12px;font-size:13px";
+        d.innerHTML = h;
+        var body = id === "autoPanel" ? document.getElementById("autoBody") : null;
+        if (body && body.parentNode) body.parentNode.insertBefore(d, body); else t.insertBefore(d, t.firstChild);
+      });
+    }
+    function wrap(n) { var o = window[n]; if (typeof o !== "function") return; window[n] = async function () { var r = await o.apply(this, arguments); try { await msBar(); } catch (e) {} return r; }; }
+    wrap("loadAuto"); wrap("renderAutoRuns");
+    setTimeout(function () { msBar(); }, 1200);
+  };
+  return "<script>(" + f.toString() + ")();</script>";
 }
 
 function authOk(req) {
@@ -324,6 +353,8 @@ function authOk(req) {
   return m && decodeURIComponent(m[1]) === ACCESS_CODE;
 }
 const LOGIN = `<!doctype html><meta name=viewport content="width=device-width,initial-scale=1"><title>IFC Platform</title><body style="font-family:Segoe UI,Arial;background:#f2f0ea;display:grid;place-items:center;height:100vh;margin:0"><form method=POST action=/login style="background:#fff;padding:32px;border:1px solid #dcd8cc;border-top:4px solid #b08a4a;width:300px"><h2 style="margin-top:0;color:#0e1a2b">IFC Platform</h2><p style="color:#6b7280;font-size:13px">Enter the access code to continue.</p><input name=code type=password autofocus style="width:100%;padding:10px;box-sizing:border-box;margin-bottom:12px"><button style="width:100%;padding:10px;background:#0e1a2b;color:#fff;border:0">Enter</button></form>`;
+const pageWrap = body => `<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>IFC Platform</title><body style="font-family:Segoe UI,Arial;background:#f2f0ea;display:grid;place-items:center;min-height:100vh;margin:0"><div style="background:#fff;padding:30px;border:1px solid #dcd8cc;border-top:4px solid #b08a4a;width:min(560px,92vw)">${body}</div>`;
+const escH = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
 const server = http.createServer(async (req, res) => {
   try {
@@ -345,7 +376,29 @@ const server = http.createServer(async (req, res) => {
     }
     if (!authOk(req)) { res.writeHead(200, { "Content-Type": "text/html" }); return res.end(LOGIN); }
 
-    if (u.pathname === "/api/auto/status") return send(res, 200, { configured: !!ONEDRIVE_LINK, ai: !!API_KEY, excel: !!XLSX, running: autoRunning, last: autoLast, dailyAt: AUTO_DAILY_AT, log: autoLog.slice(-40).reverse() });
+    // ---- Connect OneDrive (Microsoft sign-in) ----
+    if (u.pathname === "/api/ms/login") {
+      if (!MS_ID || !MS_SECRET) return sendHtml(res, 400, pageWrap("<h3>Microsoft app not set up</h3><p>Add <b>MS_CLIENT_ID</b> and <b>MS_CLIENT_SECRET</b> in Render, Environment, then redeploy and try again.</p>"));
+      const st = crypto.randomBytes(16).toString("hex"); msStates.set(st, Date.now()); for (const [k, t] of msStates) if (Date.now() - t > 600000) msStates.delete(k);
+      const q = new URLSearchParams({ client_id: MS_ID, response_type: "code", redirect_uri: msRedirect(req), response_mode: "query", scope: MS_SCOPE, state: st, prompt: "select_account" });
+      res.writeHead(302, { Location: `${MS_AUTH}/${MS_TENANT}/oauth2/v2.0/authorize?${q}` }); return res.end();
+    }
+    if (u.pathname === "/api/auto/callback") {
+      const err = u.searchParams.get("error");
+      if (err) return sendHtml(res, 400, pageWrap(`<h3>Microsoft sign-in was not completed</h3><p>${escH(u.searchParams.get("error_description") || err)}</p><p><a href="/api/ms/login">Try again</a></p>`));
+      const st = u.searchParams.get("state"), code = u.searchParams.get("code");
+      if (!code || !st || !msStates.has(st)) return sendHtml(res, 400, pageWrap('<h3>Sign-in link expired</h3><p>Please go back to the app and click Connect OneDrive again.</p><p><a href="/api/ms/login">Connect OneDrive</a></p>'));
+      msStates.delete(st);
+      try {
+        await msTokenReq({ grant_type: "authorization_code", code, redirect_uri: msRedirect(req) });
+        odRoot = null;
+        let where = "";
+        try { await odList([]); where = "<p style='color:#2c7a58'>Found your IFC folder: <b>" + escH(odRoot) + "</b></p>"; } catch (e) { where = "<p style='color:#b2433b'>Connected, but: " + escH(e.message) + "</p>"; }
+        return sendHtml(res, 200, pageWrap(`<h3 style="color:#2c7a58">OneDrive connected</h3>${where}<p><a href="/#/autoruns" style="background:#0e1a2b;color:#fff;padding:9px 16px;text-decoration:none">Back to Automated Runs</a></p><hr><p style="font-size:12px;color:#6b7280"><b>Free-plan note:</b> Render erases files on restart, so you may need to click Connect again later. To make it permanent, add this value in Render, Environment, as <b>MS_REFRESH_TOKEN</b>. Keep it private:</p><textarea readonly style="width:100%;height:90px;font-size:11px" onclick="this.select()">${escH(msRefresh)}</textarea>`));
+      } catch (e) { return sendHtml(res, 400, pageWrap(`<h3>Could not connect</h3><p>${escH(e.message)}</p><p style="font-size:12px;color:#6b7280">Check that the redirect address in Azure is exactly <b>${escH(msRedirect(req))}</b> and that MS_CLIENT_SECRET is the secret <i>Value</i> (not the Secret ID).</p>`)); }
+    }
+
+    if (u.pathname === "/api/auto/status") return send(res, 200, { configured: true, msConfigured: !!(MS_ID && MS_SECRET), msConnected: !!msRefresh, msFolder: odRoot, ai: !!API_KEY, excel: !!XLSX, running: autoRunning, last: autoLast, dailyAt: AUTO_DAILY_AT, log: autoLog.slice(-40).reverse() });
     if (u.pathname === "/api/auto/browse") { try { return send(res, 200, await autoBrowse()); } catch (e) { return send(res, 200, { error: e.message }); } }
     if (u.pathname === "/api/health") return send(res, 200, { ok: true, ai: !!API_KEY, model: MODEL });
     if (u.pathname === "/api/state") {
@@ -363,6 +416,11 @@ const server = http.createServer(async (req, res) => {
     if (p.startsWith("/assets/")) p = p.slice(7); // the page asks for /assets/x.js; the files live next to server.js
     const file = path.normalize(path.join(PUBLIC, p));
     if (!file.startsWith(PUBLIC) || !ALLOWED.has(path.relative(PUBLIC, file)) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) { res.writeHead(404); return res.end("Not found"); }
+    if (path.basename(file) === "index.html") {
+      let h = fs.readFileSync(file, "utf8"); const i = h.lastIndexOf("</body>");
+      h = i >= 0 ? h.slice(0, i) + pageAddon() + h.slice(i) : h + pageAddon();
+      res.writeHead(200, { "Content-Type": MIME[".html"], "Cache-Control": "no-cache" }); return res.end(h);
+    }
     res.writeHead(200, { "Content-Type": MIME[path.extname(file)] || "application/octet-stream", "Cache-Control": "no-cache" });
     fs.createReadStream(file).pipe(res);
   } catch (e) {
@@ -370,4 +428,4 @@ const server = http.createServer(async (req, res) => {
     if (!res.headersSent) send(res, 500, { error: e.message });
   }
 });
-server.listen(PORT, () => console.log(`IFC Platform running on port ${PORT} | AI: ${API_KEY ? MODEL : "OFF (no GEMINI_API_KEY)"}`));
+server.listen(PORT, () => console.log(`IFC Platform running on port ${PORT} | AI: ${API_KEY ? MODEL : "OFF (no GEMINI_API_KEY)"} | OneDrive: ${MS_ID && MS_SECRET ? (msRefresh ? "connected" : "needs Connect") : "Microsoft app not set up"}`));
