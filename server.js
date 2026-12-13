@@ -53,10 +53,12 @@ async function runAI(payload) {
 Respond ONLY with JSON of this shape:
 {"overall_result":"PASSED" or "FAILED" (optionally with a short reason),
  "summary":"2-4 sentence plain-English summary",
- "columns":["Record","Check 1",...,"Remarks"],  // table columns, first is the record identifier, the LAST column must always be "Remarks"
- "records":[{"<column>":"value", ...}],  // one object per sample record, using exactly the columns above; use values like "MATCHED", "EXCEPTION", "NOT FOUND"
+ "columns":["Record","<Field> (Sample)","<Field> (Evidence)", ... ,"Evidence File","Exception","Remarks"],  // the LAST two columns are always "Exception" then "Remarks"
+ "records":[{"<column>":"value", ...}],  // one object per sample record, using exactly the columns above
  "exceptions":[{"record":"","failed_field":"","system_value":"","evidence_value":"","variance":"","reason":""}]}
-REMARKS RULES: every record must have a "Remarks" value written in plain, simple English for a non-technical finance person. No jargon, no formulas, no column names in code style. For a record with no issue write "All checks passed. No issue found." For a record with one or more exceptions explain in one or two short sentences what is wrong, what the correct value should be, and the rupee or unit difference, for example: "The customer was charged 2.25% interest, but the contract says 2.5% for a 3-month delay. So INR 1,312.50 too little was charged." Use the same plain wording in the "reason" field of exceptions.
+COLUMN RULES: the first column is the record identifier (the linking key taken from the sample). After it, include only the valuable fields that were actually used or helped in the reconciliation, as pairs: the value from the sample file named "<Field> (Sample)" followed by the matching value found in the evidence named "<Field> (Evidence)", for example "Quantity (Sample)", "Quantity (Evidence)". Then an "Evidence File" column naming the evidence file(s) where the record was found. Leave out fields that were not used, long text and internal ids. Show the real values from the files, and write "NOT FOUND" where the evidence does not have it, so the reader can compare side by side.
+EXCEPTION RULES: the "Exception" column is exactly "Yes" or "No" for each record. One record is one exception, however many of its checks fail: never count or list the individual errors inside a record as separate exceptions. The "exceptions" array must also have only ONE entry per failed record (put all failed fields in "failed_field", separated by commas, and the plain-English reason in "reason").
+REMARKS RULES: "Remarks" is written for a non-technical finance person in very simple everyday English. No jargon, no formulas, no column names in code style. For "No" write "All checks passed." For "Yes" write short pointers, each on its own line starting with "• ", saying what is wrong, what the correct value should be and the rupee or unit difference, for example: "• Quantity billed is 108 but only 100 were received, so 8 extra units were billed." "• Invoice amount is INR 54,00,000 but the PO says INR 50,00,000, so INR 4,00,000 too much."
 LINKING RULES: the evidence files were uploaded at about the same time as the sample file and belong to it. Work out yourself how each sample record links to the evidence for THIS control, using the control description and the testing prompt. For example in Accounts Payable each PO number in the sample must be found in the GRN and in the Invoice (PDF or image) and the vendor, quantity and amount must agree; in other controls the linking key will be different (item ID, contract number, customer, employee and so on). Identify the linking key(s), search every evidence file (Excel, PDF, image, text) for every sample record, check each type of document the control requires, and report NOT FOUND when a required document or record is missing. Ignore evidence files that are unrelated to the control.
 If there are no exceptions, return an empty exceptions array and overall_result PASSED.`;
   const user = JSON.stringify({
@@ -86,17 +88,27 @@ If there are no exceptions, return an empty exceptions array and overall_result 
       try { parsed = JSON.parse(raw); } catch (e) { parsed = JSON.parse(raw.replace(/^```json\s*|```$/g, "")); }
       parsed.records = Array.isArray(parsed.records) ? parsed.records : [];
       parsed.exceptions = Array.isArray(parsed.exceptions) ? parsed.exceptions : [];
-      // Make sure the table always has a plain-language "Remarks" column, even if the AI forgot it.
+      // Normalise: columns end with "Exception" then "Remarks"; one failed record = one exception.
+      const EX = "Exception", RM = "Remarks";
       if (!Array.isArray(parsed.columns) || !parsed.columns.length) parsed.columns = parsed.records[0] ? Object.keys(parsed.records[0]) : [];
-      if (parsed.columns.length && !parsed.columns.includes("Remarks")) parsed.columns.push("Remarks");
-      const idCol = parsed.columns[0], notesByRecord = {};
-      parsed.exceptions.forEach(x => { const k = String(x.record == null ? "" : x.record).trim(); (notesByRecord[k] = notesByRecord[k] || []).push(String(x.reason || "").trim()); });
+      parsed.columns = parsed.columns.filter(c => c !== EX && c !== RM).concat([EX, RM]);
+      const idCol = parsed.columns[0], byRec = {};
+      parsed.exceptions.forEach(x => { const k = String(x.record == null ? "" : x.record).trim(); (byRec[k] = byRec[k] || []).push(x); });
+      const uniq = (l, sep) => Array.from(new Set(l.map(s => String(s == null ? "" : s).trim()).filter(Boolean))).join(sep);
+      const out = [];
       parsed.records.forEach(r => {
-        if (r["Remarks"] && String(r["Remarks"]).trim()) return;
-        const k = String(r[idCol] == null ? "" : r[idCol]).trim();
-        const flagged = Object.keys(r).some(c => c !== "Remarks" && /EXCEPTION|NOT FOUND|FAIL/i.test(String(r[c])));
-        r["Remarks"] = notesByRecord[k] ? notesByRecord[k].filter(Boolean).join(" ") : (flagged ? "One or more checks did not match. Please review this record." : "All checks passed. No issue found.");
+        const k = String(r[idCol] == null ? "" : r[idCol]).trim(), list = byRec[k] || [];
+        const given = r[EX] !== undefined && String(r[EX]).trim() !== "";
+        const legacy = Object.keys(r).some(c => c !== RM && c !== EX && /^(EXCEPTION|NOT FOUND|FAIL)/i.test(String(r[c])));
+        const flagged = (given && /^y/i.test(String(r[EX]))) || list.length > 0 || (!given && legacy);
+        r[EX] = flagged ? "Yes" : "No";
+        let text = String(r[RM] == null ? "" : r[RM]).trim();
+        if (!text) text = flagged ? (uniq(list.map(x => x.reason), "\n") || "One or more checks did not match. Please review this record.") : "All checks passed.";
+        r[RM] = flagged ? text.split(/\n|;\s+/).map(s => s.replace(/^[•\-*\s]+/, "").trim()).filter(Boolean).map(s => "• " + s).join("\n") : text;
+        if (flagged) out.push({ record: k, failed_field: uniq(list.map(x => x.failed_field), ", "), system_value: uniq(list.map(x => x.system_value), " | "), evidence_value: uniq(list.map(x => x.evidence_value), " | "), variance: uniq(list.map(x => x.variance), " | "), reason: r[RM].replace(/\n/g, " ") });
       });
+      parsed.exceptions = out;
+      if (out.length && !/FAIL/i.test(String(parsed.overall_result || ""))) parsed.overall_result = "FAILED";
       return parsed;
     }
     lastErr = (j.error && j.error.message) || ("AI error " + r.status);
@@ -217,8 +229,9 @@ function toTable(name, buf) {
 }
 const BAD = /EXCEPTION|NOT FOUND|FAIL/i;
 function excCount(r) {
-  if (!r) return 0; const j = r.ai || {}; let n = 0;
-  (j.records || []).forEach(x => { if (Object.keys(x).some(k => k !== "Remarks" && BAD.test(String(x[k] == null ? "" : x[k])))) n++; });
+  if (!r) return 0; const j = r.ai || {};
+  if ((j.columns || []).includes("Exception")) return (j.records || []).filter(x => /^y/i.test(String(x.Exception || ""))).length;
+  let n = 0; (j.records || []).forEach(x => { if (Object.keys(x).some(k => k !== "Remarks" && BAD.test(String(x[k] == null ? "" : x[k])))) n++; });
   return Math.max(n, (j.exceptions || []).length);
 }
 function isCleanRun(r) {
