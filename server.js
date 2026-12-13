@@ -118,7 +118,8 @@ const nm = s => String(s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
 const nowTxt = () => new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata" });
 function logAuto(control, result, message) { autoLog.push({ at: nowTxt(), control, result, message: String(message).slice(0, 300) }); autoLog = autoLog.slice(-200); try { fs.writeFileSync(AUTO_LOG_FILE, JSON.stringify(autoLog)); } catch (e) {} }
 function odToken(l) { return "u!" + Buffer.from(l).toString("base64").replace(/=+$/, "").replace(/\//g, "_").replace(/\+/g, "-"); }
-let odMode = null, odLive = null, odTried = [];
+let odMode = null, odLive = null, odLink = ONEDRIVE_LINK, odTried = [], odChainCache = null;
+const OD_HEAD = { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36", "Accept": "application/json, text/html;q=0.8,*/*;q=0.5" };
 function parseLive(u) { // find cid / item id / authkey inside an onedrive.live.com style address
   try {
     const x = new URL(u), rd = x.searchParams.get("redeem");
@@ -129,32 +130,30 @@ function parseLive(u) { // find cid / item id / authkey inside an onedrive.live.
   } catch (e) {}
   return null;
 }
-async function odResolve() { // follow the short link (1drv.ms) to its real address
-  if (odLive !== null) return odLive;
-  odLive = false;
+async function odChain() { // the short link plus every address it redirects to
+  if (odChainCache) return odChainCache;
+  const chain = [ONEDRIVE_LINK];
   try {
     let u = ONEDRIVE_LINK;
     for (let i = 0; i < 6; i++) {
-      const p = parseLive(u); if (p) { odLive = p; break; }
-      const r = await fetch(u, { redirect: "manual" }); const loc = r.headers.get("location");
+      const p = parseLive(u); if (p && !odLive) odLive = p;
+      const r = await fetch(u, { redirect: "manual", headers: OD_HEAD }); const loc = r.headers.get("location");
       odTried.push("link " + r.status + (loc ? " -> " + new URL(loc, u).host + new URL(loc, u).pathname.slice(0, 40) : ""));
-      if (!loc) break; u = new URL(loc, u).href;
+      if (!loc) break; u = new URL(loc, u).href; chain.push(u);
+      const q = parseLive(u); if (q && !odLive) odLive = q;
     }
   } catch (e) { odTried.push("resolve failed: " + e.message); }
-  return odLive;
+  return (odChainCache = chain);
 }
 function odUrl(mode, parts) {
-  if (mode === "live") {
-    const p = parts.length ? ":/" + parts.map(encodeURIComponent).join("/") + ":" : "";
-    return `${OD_API}/drives/${encodeURIComponent(odLive.cid)}/items/${encodeURIComponent(odLive.id)}${p}/children?$top=200` + (odLive.ak ? "&authkey=" + encodeURIComponent(odLive.ak) : "");
-  }
   const p = parts.length ? ":/" + parts.map(encodeURIComponent).join("/") + ":" : "";
-  return `${OD_API}/shares/${odToken(ONEDRIVE_LINK)}/root${p}/children?$top=200`;
+  if (mode === "live") return `${OD_API}/drives/${encodeURIComponent(odLive.cid)}/items/${encodeURIComponent(odLive.id)}${p}/children?$top=200` + (odLive.ak ? "&authkey=" + encodeURIComponent(odLive.ak) : "");
+  return `${OD_API}/shares/${odToken(odLink)}/root${p}/children?$top=200`;
 }
 async function odPage(mode, parts) {
   let url = odUrl(mode, parts), out = [];
   while (url) {
-    const r = await fetch(url);
+    const r = await fetch(url, { headers: OD_HEAD });
     if (!r.ok) { const e = new Error("status " + r.status); e.status = r.status; e.body = await r.text().catch(() => ""); throw e; }
     const j = await r.json(); out.push(...(j.value || [])); url = j["@odata.nextLink"] || null;
   }
@@ -162,25 +161,27 @@ async function odPage(mode, parts) {
 }
 async function odList(parts) {
   const where = "'" + (parts.join("/") || "root") + "'";
+  let first = null;
   try {
     if (odMode) return await odPage(odMode, parts);
-    if (parts.length) throw Object.assign(new Error("not started"), { status: 0 });
-    // first call: try the public share interface, then the resolved address
-    try { const r = await odPage("shares", parts); odMode = "shares"; return r; } catch (e1) {
-      odTried.push("share interface " + (e1.status || e1.message));
-      if (await odResolve()) { try { const r = await odPage("live", parts); odMode = "live"; return r; } catch (e2) { odTried.push("direct address " + (e2.status || e2.message)); } }
-      else odTried.push("could not read the folder id from the link");
-      throw Object.assign(new Error("failed"), { status: e1.status });
+    // first call: try the share interface with the short link and with every address it redirects to, then the direct folder id
+    const chain = await odChain();
+    for (const l of chain) {
+      odLink = l;
+      try { const r = await odPage("shares", parts); odMode = "shares"; return r; } catch (e1) { first = first || e1; odTried.push("share interface (" + new URL(l).host + new URL(l).pathname.slice(0, 18) + ") " + (e1.status || e1.message)); }
     }
+    if (odLive) { try { const r = await odPage("live", parts); odMode = "live"; return r; } catch (e2) { odTried.push("direct folder id " + (e2.status || e2.message)); } }
+    else odTried.push("no folder id (cid/id) found in the link");
+    throw first || new Error("failed");
   } catch (e) {
     const st = e.status;
     const tried = odTried.length ? " Tried: " + odTried.join("; ") + "." : "";
-    throw new Error(`OneDrive ${st || "error"} while opening ${where}.` + (st === 401 || st === 403 ? " OneDrive refused anonymous access to this link." + tried + " Open the link in a private window, copy the full address from the address bar after the page loads, and put THAT address in ONEDRIVE_LINK." : st === 404 ? " Folder not found - check the folder name." : tried + " " + String(e.body || e.message).slice(0, 120)));
+    throw new Error(`OneDrive ${st || "error"} while opening ${where}.` + (st === 401 || st === 403 ? " OneDrive refused anonymous access." + tried + " Fix: in OneDrive choose Share > Embed on the IFC folder, copy the address inside src=\"...\" and put that in ONEDRIVE_LINK." : st === 404 ? " Folder not found - check the folder name." : tried + " " + String(e.body || e.message).slice(0, 120)));
   }
 }
 async function odGet(it) {
   const u = it["@content.downloadUrl"]; if (!u) throw new Error("No download link for " + it.name);
-  const r = await fetch(u); if (!r.ok) throw new Error("Could not download " + it.name + " (" + r.status + ")");
+  const r = await fetch(u, { headers: OD_HEAD }); if (!r.ok) throw new Error("Could not download " + it.name + " (" + r.status + ")");
   return Buffer.from(await r.arrayBuffer());
 }
 function csvParse(t) {
