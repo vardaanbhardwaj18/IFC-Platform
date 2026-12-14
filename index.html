@@ -127,7 +127,7 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:var(--ink)!import
 <main class="main">
 <div class="top">
 <div><div class="title" id="pageTitle">IFC Dashboard</div><div class="sub">Internal Financial Controls</div></div>
-<div class="rolebox"><span class="avatar" id="roleAvatar">CO</span>Login
+<div class="rolebox"><span id="odChip" style="margin-right:14px;font-size:12px;white-space:nowrap"></span><span class="avatar" id="roleAvatar">CO</span>Login
 <select id="role">
 <option>Control Owner</option><option>Control Approver</option><option>CXO</option><option>Admin</option>
 </select>
@@ -891,5 +891,14 @@ async function uploadPrompts(inp){let f=inp.files[0];inp.value="";if(!f)return;
 function renderAll(){syncPrompts();renderProcList();renderAdminProcesses();renderAdminRoles();renderAdminRcm();renderAdminControls();renderHome();renderControls();renderApprover();renderManager();renderCxo();renderAdminDash();renderHistory();save()}
 renderAll();
 syncRole();showPage(curPage()||landing());
+</script>
+<script>
+/* OneDrive connect chip: shown in the top bar for every role */
+async function odChip(){var c=document.getElementById("odChip");if(!c||!/^https?:/.test(location.protocol))return;
+ try{var j=await(await fetch("/api/auto/status")).json();
+  c.innerHTML=!j.msConfigured?'<span style="color:#b2433b" title="Add MS_CLIENT_ID and MS_CLIENT_SECRET in Render">OneDrive: app not set up</span>'
+   :j.msConnected?'<span style="color:#2c7a58">&#9679; OneDrive connected</span>'
+   :'<button class="sbtn" onclick="location.href=\'/api/ms/login\'">Connect OneDrive</button>'}catch(e){}}
+odChip();setInterval(odChip,60000);
 </script>
 </body></html>
