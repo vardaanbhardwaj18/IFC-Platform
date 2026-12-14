@@ -580,7 +580,7 @@ function parseCSV(t){let rows=[],r=[],f="",q=false;for(let i=0;i<t.length;i++){l
 function renderAdminRcm(){
  let files=getRcmFiles(),ps=getProcs(),pend=rcmPending;
  let link=rcmReport?`<div class="result ${rcmReport.skipped.length?"warn":"ok"}"><h4>${esc(rcmReport.fileName)} — auto-mapped using the Process column</h4>${rcmReport.mapped.length?`<table class="table"><tr><th>Process</th><th>Controls imported</th></tr>${rcmReport.mapped.map(m=>`<tr><td><b>${esc(m.process)}</b></td><td>${m.count}</td></tr>`).join("")}</table>`:""}${rcmReport.skipped.length?`<div class="exception"><b>${rcmReport.skipped.reduce((n,x)=>n+x.count,0)} control(s) NOT imported</b> because their Process value does not match any process in Process Management: ${rcmReport.skipped.map(x=>"<b>"+esc(x.value||"(blank)")+"</b> ("+x.count+")").join(", ")}. Create the process (exact same name) in Process Management and upload the RCM again.</div>`:""}</div>`:"";
- document.getElementById("admin-rcm").innerHTML=`<div class="panel"><h3>RCM Upload</h3><p class="muted">Upload an RCM CSV. The RCM must have a <b>Process</b> column. Each control is automatically mapped to the process of the same name listed in Process Management (no manual mapping).</p><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:4px"><button class="btn secondary" id="rcmOD" title="Reads the newest file in OneDrive: IFC / RCM" style="padding:5px 12px;font-size:12px;font-weight:500;background:transparent;border:1px solid #c9c5b8;color:#4a5568;cursor:pointer">Upload from OneDrive</button><span class="muted" style="font-size:12px">or choose a file manually:</span><input type="file" id="rcmFile"></div>${link}</div>
+ document.getElementById("admin-rcm").innerHTML=`<div class="panel"><h3>RCM Upload</h3><p class="muted">Upload an RCM CSV. The RCM must have a <b>Process</b> column. Each control is automatically mapped to the process of the same name listed in Process Management (no manual mapping).</p><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:4px"><button class="btn secondary" id="rcmOD" title="Reads the newest file in OneDrive: IFC / RCM" style="padding:5px 12px;font-size:12px;font-weight:500;background:transparent;border:1px solid #c9c5b8;color:#4a5568;cursor:pointer">Auto Upload</button><span class="muted" style="font-size:12px">or choose a file manually:</span><input type="file" id="rcmFile"></div>${link}</div>
  <div class="panel"><h3>Uploaded RCM Files</h3>${files.length?`<table class="table"><tr><th>File</th><th>Linked Process</th><th>Controls</th><th>Uploaded</th></tr>${files.slice().reverse().map(f=>`<tr><td><b>${esc(f.fileName)}</b></td><td>${esc(f.process)}</td><td>${f.count}</td><td>${esc(f.uploadedAt)}</td></tr>`).join("")}</table>`:'<div class="empty">No RCM files uploaded yet.</div>'}</div>`;
  document.getElementById("rcmFile").onchange=e=>{let f=e.target.files[0];if(!f)return;readRcmRows(f).then(rows=>handleRcmRows(f.name,rows)).catch(err=>toast("Could not read file: "+err.message))};
 document.getElementById("rcmOD").onclick=rcmFromOneDrive;
@@ -616,9 +616,9 @@ function handleRcmRows(fileName,rows){
  go()}
 async function rcmFromOneDrive(){
  let b=document.getElementById("rcmOD");if(b){b.disabled=true;b.textContent="Reading..."}
- try{let r=await fetch("/api/rcm/onedrive"),j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||("Server error "+r.status));
-  handleRcmRows(j.name,j.rows)}catch(e){toast("Could not load RCM from OneDrive: "+e.message,true)}
- finally{let b2=document.getElementById("rcmOD");if(b2){b2.disabled=false;b2.textContent="Upload from OneDrive"}}}
+ try{let r=await fetch("/api/rcm/onedrive"),j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||(r.status===404?"The server does not have the Auto Upload feature yet. Upload the latest server.js to GitHub and redeploy on Render.":"Server error "+r.status));
+  handleRcmRows(j.name,j.rows)}catch(e){toast("Auto Upload failed: "+e.message,true)}
+ finally{let b2=document.getElementById("rcmOD");if(b2){b2.disabled=false;b2.textContent="Auto Upload"}}}
 function readRcmRows(f){
  return new Promise((res,rej)=>{
   let isXls=/\.(xlsx|xlsm|xls)$/i.test(f.name),rd=new FileReader();

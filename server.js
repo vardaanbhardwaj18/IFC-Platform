@@ -477,6 +477,19 @@ const server = http.createServer(async (req, res) => {
     if (u.pathname === "/api/auto/mode" && req.method === "POST") { setMode(u.searchParams.get("m")); return send(res, 200, { ok: true, mode }); }
     if (u.pathname === "/api/auto/status") return send(res, 200, { configured: true, msConfigured: !!(MS_ID && MS_SECRET), msConnected: !!msRefresh, msFolder: odRoot, ai: !!API_KEY, excel: !!XLSX, running: autoRunning, mode, last: autoLast, dailyAt: AUTO_DAILY_AT, log: autoLog.slice(-40).reverse() });
     if (u.pathname === "/api/auto/browse") { try { return send(res, 200, await autoBrowse()); } catch (e) { return send(res, 200, { error: e.message }); } }
+    // ---- RCM from OneDrive: newest Excel/CSV inside <IFC>/RCM, returned as rows (header first) ----
+    if (u.pathname === "/api/rcm/onedrive") {
+      try {
+        const top = (await odList([])).filter(x => x.folder);
+        const rf = top.find(d => nm(d.name) === "rcm");
+        if (!rf) return send(res, 404, { error: "No folder named 'RCM' inside your IFC folder in OneDrive (looked in " + odRoot + "). Create IFC/RCM and put the RCM file in it." });
+        const files = (await odList([rf.name])).filter(x => x.file && /\.(xlsx|xlsm|xls|csv)$/i.test(x.name))
+          .sort((a, b) => String(b.lastModifiedDateTime).localeCompare(String(a.lastModifiedDateTime)));
+        if (!files.length) return send(res, 404, { error: "The RCM folder has no Excel or CSV file." });
+        const t = toTable(files[0].name, await odGet(files[0]));
+        return send(res, 200, { name: files[0].name, modified: files[0].lastModifiedDateTime, rows: [t.headers, ...t.rows] });
+      } catch (e) { return send(res, 500, { error: e.message }); }
+    }
     if (u.pathname === "/api/health") return send(res, 200, { ok: true, ai: !!API_KEY, model: MODEL });
     if (u.pathname === "/api/state") {
       if (req.method === "GET") return send(res, 200, state);
