@@ -130,7 +130,8 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:var(--ink)!import
 <div class="rolebox"><span class="avatar" id="roleAvatar">CO</span>Login
 <select id="role">
 <option>Control Owner</option><option>Control Approver</option><option>CXO</option><option>Admin</option>
-</select></div>
+</select>
+<select id="ownerRole" title="Control Owner role" style="display:none"><option>HR Head</option><option>Finance Controller</option><option>Procurement Head</option><option>IT Head</option><option>Credit Control Manager</option><option>Plant Head</option><option>Fixed Asset Accountant</option></select></div>
 </div>
 
 <section id="home" class="page active"></section>
@@ -190,6 +191,9 @@ function kpi(label,val,cls=""){return `<div class="card"><div class="label">${la
 const adminNav=[["admin-dash","Dashboard"],["admin-processes","Process Management"],["admin-rcm","RCM Upload"],["admin-controls","Controls"]];
 const titles={home:"IFC Dashboard",autoruns:"Automated Runs",controls:"Control Library",execute:"Execute Control",approver:"Approver Queue",manager:"Control Manager Dashboard",cxo:"CXO Executive Dashboard",history:"Audit Trail","admin-dash":"Admin · Dashboard","admin-processes":"Admin · Process Management","admin-rcm":"Admin · RCM Upload","admin-controls":"Admin · Controls"};
 function landing(){let r=document.getElementById("role").value;return r==="Admin"?"admin-dash":r==="CXO"?"cxo":"home"}
+function ownerName(){let v=document.getElementById("ownerRole");return v?v.value:""}
+function actor(){let r=document.getElementById("role").value;return r==="Control Owner"?"Control Owner · "+ownerName():r}
+(function(){let o=document.getElementById("ownerRole");try{let v=localStorage.getItem("aglius_owner_role");if(v&&[...o.options].some(x=>x.value===v))o.value=v}catch(e){}o.onchange=()=>{try{localStorage.setItem("aglius_owner_role",o.value)}catch(e){}renderRoleNav();renderHome()}})();
 function inAdmin(){return document.getElementById("role").value==="Admin"}
 function syncRole(){let r=document.getElementById("role");if(location.hash.startsWith("#/admin")&&r.value!=="Admin")r.value="Admin";else if(!location.hash.startsWith("#/admin")&&r.value==="Admin"&&curPage())r.value="Control Owner"}
 function curPage(){let h=location.hash.replace(/^#\//,"");return h&&document.getElementById(h)?h:null}
@@ -210,7 +214,7 @@ function renderRoleNav(){
  const ICONS={home:'<path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/>',controls:'<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/>',autoruns:'<path d="M21 12a9 9 0 11-3-6.7"/><path d="M21 4v5h-5"/><path d="M12 8v4l3 2"/>',history:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',approver:'<circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/>',manager:'<path d="M5 20V10M12 20V4M19 20v-7"/>',cxo:'<path d="M12 3v9h9"/><path d="M20.5 15A9 9 0 1111 3.5"/>',"admin-dash":'<path d="M5 20V10M12 20V4M19 20v-7"/>',"admin-processes":'<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>',"admin-rcm":'<path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 20h16"/>',"admin-controls":'<path d="M4 6h16M4 12h16M4 18h10"/>'};
  html=html.replace(/<div class="nav ?(active)?" data-route="([^"]+)">/g,(m,a,r)=>m+IC(ICONS[r]||ICONS.home));
  document.getElementById("roleNav").innerHTML=html;
- document.getElementById("roleAvatar").textContent=r.split(" ").map(w=>w[0]).join("").slice(0,2).toUpperCase();
+ let ow=document.getElementById("ownerRole");ow.style.display=r==="Control Owner"?"":"none";document.getElementById("roleAvatar").textContent=(r==="Control Owner"?ow.value:r).split(" ").map(w=>w[0]).join("").slice(0,2).toUpperCase();
  document.querySelectorAll("#roleNav .nav").forEach(n=>n.onclick=()=>go(n.dataset.route));
  document.getElementById("procNav").style.display=inAdmin()?"none":"";
 }
@@ -273,7 +277,7 @@ function dxProc(rows){return rows.length?rows.map(r=>{let n=r.list.length||1;ret
 function dxFeed(f,n){let l=events.filter(f).slice(-n).reverse();return l.length?`<div class="dx-feed">${l.map(e=>`<div><i></i><div><b>${esc(e.id)}</b> — ${esc(e.event)}<div class="t">${esc(e.time)}</div></div></div>`).join("")}</div>`:'<div class="empty">No activity yet.</div>'}
 function dxHero(t,s,pct,lab){return `<div class="dx-hero"><div><h2>${t}</h2><p>${s}</p></div><div class="dx-ring"><b>${pct}%</b><span>${lab}</span></div></div>`}
 function ownerHome(){let m=dashM(),t=m.t,pr=procRows(),todo=controls.filter(c=>!c.lastRun).slice(0,6);
- return `<div style="display:flex;justify-content:flex-end;margin:0 0 10px"><button class="btn danger" style="padding:7px 16px" onclick="resetDashboard()" title="Clear run results and activity. The Control Library is not changed.">Reset</button></div>`+dxHero("Control Owner Dashboard",m.executed+" of "+t+" controls executed"+(m.need.length?" · <b>"+m.need.length+" need your response</b>":""),pctOf(m.executed,t),"executed")+
+ return `<div style="display:flex;justify-content:flex-end;margin:0 0 10px"><button class="btn danger" style="padding:7px 16px" onclick="resetDashboard()" title="Clear run results and activity. The Control Library is not changed.">Reset</button></div>`+dxHero("Control Owner Dashboard · "+ownerName(),m.executed+" of "+t+" controls executed"+(m.need.length?" · <b>"+m.need.length+" need your response</b>":""),pctOf(m.executed,t),"executed")+
  `<div class="dx-tiles">${dxTile("Total Controls",t,"all assigned","#16294a","all")}${dxTile("Executed",m.executed,pctOf(m.executed,t)+"% coverage","#1f6f78","executed")}${dxTile("Passed",m.st.Passed,pctOf(m.st.Passed,t)+"%","#2c7a58","Passed")}${dxTile("Failed",m.st.Failed,m.exc+" exceptions","#b2433b","Failed")}${dxTile("Awaiting Approver",m.await.length,"in approver queue","#a67c2e","await")}${dxTile("Needs My Response",m.need.length,"action required","#8e342d","need")}</div>`+ownerFeedbackPanel()+autoPanel()+
  `<div class="dx-grid"><div class="panel"><h3>Control Status</h3>${dxDonut([["Passed",m.st.Passed,"#2c7a58"],["Failed",m.st.Failed,"#b2433b"],["Not Started",m.st["Not Started"],"#cdc8b8"]],t,t?pctOf(m.st.Passed,t)+"%":"—","pass rate")}</div><div class="panel"><h3>Process Progress</h3>${dxProc(pr)}</div></div>`+
  `<div class="dx-grid"><div class="panel"><h3>Approver Outcomes</h3>${dxDonut([["Approved",m.approved.length,"#2c7a58"],["Awaiting",m.await.length,"#b77a12"],["Sent Back",m.sent.length,"#1f6f78"],["Query",m.query.length,"#16294a"],["Rejected",m.rej.length,"#b2433b"]],m.executed,m.executed?pctOf(m.approved.length,m.executed)+"%":"—","approved")}</div><div class="panel"><h3>Exceptions by Control</h3>${(()=>{let l=controls.filter(c=>c.exceptions>0).sort((x,y)=>y.exceptions-x.exceptions).slice(0,7),mx=Math.max(1,...l.map(c=>c.exceptions));return l.length?l.map(c=>`<div style="display:grid;grid-template-columns:110px 1fr 30px;gap:10px;align-items:center;margin:9px 0;font-size:12px;cursor:pointer" onclick="openFlow(${controls.indexOf(c)},true)" title="${esc(c.process)}"><div style="text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(c.id)}</div><div style="background:#e9e5d9;height:18px"><div class="bar-fill" style="width:${c.exceptions/mx*100}%;min-width:4px;height:100%;background:#b2433b!important"></div></div><b>${c.exceptions}</b></div>`).join(""):'<div class="empty">No exceptions. All executed controls are clean.</div>'})()}</div></div>`}
@@ -681,7 +685,7 @@ function apvAction(i,act,sel){
  let note="";
  if(act==="approve"){if(!confirm("Approve "+c.id+"?"))return}
  else{let t=prompt((act==="query"?"Enter your query":"Enter the reason")+" for "+c.id+":","");if(t===null)return;note=t.trim();if(!note){toast("A comment is required");return}}
- c.approval={status:label,note,by:document.getElementById("role").value,at:new Date().toLocaleString()};
+ c.approval={status:label,note,by:actor(),at:new Date().toLocaleString()};
  (c.approvalLog=c.approvalLog||[]).push({...c.approval});
  c.status={approve:"Passed",sendback:"Pending",query:"Pending Approval",reject:"Failed"}[act];
  addEvent(c.id,"Approver: "+label+(note?" — "+note:""));
