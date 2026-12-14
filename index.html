@@ -117,7 +117,7 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:var(--ink)!import
 .ar-tgl{display:inline-flex;align-items:center;gap:10px;font-size:13px;font-weight:600;color:#697} .ar-tgl span{cursor:pointer;color:#8a8f99}.ar-tgl span.on{color:#16294a}.ar-trk{position:relative;display:inline-block;width:46px;height:24px;cursor:pointer}.ar-trk input{opacity:0;position:absolute;inset:0;width:100%;height:100%;margin:0;cursor:pointer;z-index:2}.ar-trk i{position:absolute;inset:0;border-radius:12px;background:#9aa1ad;transition:.2s}.ar-trk i:after{content:"";position:absolute;left:3px;top:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:.2s;box-shadow:0 1px 3px #0004}.ar-trk input:checked+i{background:#2c7a58}.ar-trk input:checked+i:after{left:25px}
 </style>
 <style>
-.sidebar{padding-bottom:120px;overflow-y:auto}
+.sidebar{padding-bottom:160px;overflow-y:auto}
 #sbFoot{position:fixed;left:0;bottom:0;width:250px;box-sizing:border-box;padding:12px 16px 14px;background:var(--ink);border-top:1px solid rgba(255,255,255,.08);border-right:1px solid #000;z-index:5}
 @media(max-width:900px){#sbFoot{width:210px}}
 #odChip{font-size:11.5px;margin-bottom:10px;min-height:16px;color:#cfd6e4}
@@ -126,6 +126,9 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:var(--ink)!import
 .sbBtn:hover:not(:disabled){border-color:#b08a4a;color:#fff}
 .sbBtn:disabled{opacity:.35;cursor:default}
 .msBar{display:none!important}
+#rcmFile{font-size:12px;color:#6b7280}
+#rcmFile::file-selector-button{background:transparent;border:1px solid #c9c5b8;color:#4a5568;border-radius:3px;padding:4px 10px;font-size:12px;margin-right:10px;cursor:pointer;transition:.15s}
+#rcmFile::file-selector-button:hover{border-color:#16294a;color:#16294a}
 </style>
 </head>
 <body>
@@ -134,7 +137,7 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:var(--ink)!import
 <div class="brand"><span class="logo"><svg viewBox="0 0 24 24"><path d="M4 20V4h16"/><path d="M4 20h16V8"/><path d="M9 15V9h6"/></svg></span><span><i>IFC</i></span></div>
 <div id="roleNav"></div>
 <div id="procNav"><div class="nav-section">Processes</div><div id="procList"></div></div>
-<div id="sbFoot"><div id="odChip"></div><div class="sbRow"><button class="sbBtn" id="sbBack" title="Undo the last change" disabled>&larr; Back</button><button class="sbBtn" id="sbReset" title="Reset this page only">Reset</button></div></div>
+<div id="sbFoot"><div id="odChip"></div><div class="sbRow"><button class="sbBtn" id="sbBack" title="Undo the last change" disabled>&larr; Back</button><button class="sbBtn" id="sbReset" title="Reset this page only">Reset</button></div><button class="sbBtn" id="sbResetAll" title="Erase the entire data" style="width:100%;margin-top:8px;color:#e9a3ab;border-color:rgba(233,163,171,.4)">Reset All</button></div>
 </aside>
 <main class="main">
 <div class="top">
@@ -186,6 +189,8 @@ function getProcs(){return getProcObjs().map(p=>p.name)}
 function setProcs(p){localStorage.setItem("aglius_processes",JSON.stringify(p));pushState()}
 function getRcmFiles(){try{return JSON.parse(localStorage.getItem("aglius_rcm_files"))||[]}catch(e){return[]}}
 function setRcmFiles(f){localStorage.setItem("aglius_rcm_files",JSON.stringify(f));pushState()}
+function rcmShort(f){if(f.ts){try{return new Date(f.ts).toLocaleString("en-GB",{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit",hour12:true})}catch(e){}}return String(f.uploadedAt||"").replace(/(\d{1,2}:\d{2}):\d{2}/,"$1")}
+function rcmUploads(){var m={},o=[];getRcmFiles().forEach(function(f){var k=f.fileName+"|"+rcmShort(f);if(!m[k]){m[k]={fileName:f.fileName,when:rcmShort(f),procs:0,count:0};o.push(m[k])}m[k].procs++;m[k].count+=(+f.count||0)});return o}
 function esc(t){return String(t==null?"":t).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function save(){localStorage.setItem("aglius_controls",JSON.stringify(controls));localStorage.setItem("aglius_events",JSON.stringify(events));pushState()}
 let toastTimer;
@@ -310,7 +315,7 @@ function dxProc(rows){return rows.length?rows.map(r=>{let n=r.list.length||1;ret
 function dxFeed(f,n){let l=evis().filter(f).slice(-n).reverse();return l.length?`<div class="dx-feed">${l.map(e=>`<div><i></i><div><b>${esc(e.id)}</b> — ${esc(e.event)}<div class="t">${esc(e.time)}</div></div></div>`).join("")}</div>`:'<div class="empty">No activity yet.</div>'}
 function dxHero(t,s,pct,lab){return `<div class="dx-hero"><div><h2>${t}</h2><p>${s}</p></div><div class="dx-ring"><b>${pct}%</b><span>${lab}</span></div></div>`}
 function ownerHome(){let m=dashM(),t=m.t,pr=procRows(),todo=vis().filter(c=>!c.lastRun).slice(0,6);
- return `<div style="display:flex;justify-content:flex-end;margin:0 0 10px"><button class="btn danger" style="padding:7px 16px" onclick="resetDashboard()" title="Clear run results and activity. The Control Library is not changed.">Reset</button></div>`+dxHero("Control Owner Dashboard · "+ownerName(),m.executed+" of "+t+" vis() executed"+(m.need.length?" · <b>"+m.need.length+" need your response</b>":""),pctOf(m.executed,t),"executed")+
+ return ``+dxHero("Control Owner Dashboard · "+ownerName(),m.executed+" of "+t+" vis() executed"+(m.need.length?" · <b>"+m.need.length+" need your response</b>":""),pctOf(m.executed,t),"executed")+
  `<div class="dx-tiles">${dxTile("Total Controls",t,"all assigned","#16294a","all")}${dxTile("Executed",m.executed,pctOf(m.executed,t)+"% coverage","#1f6f78","executed")}${dxTile("Passed",m.st.Passed,pctOf(m.st.Passed,t)+"%","#2c7a58","Passed")}${dxTile("Failed",m.st.Failed,m.exc+" exceptions","#b2433b","Failed")}${dxTile("Awaiting Approver",m.await.length,"in approver queue","#a67c2e","await")}${dxTile("Needs My Response",m.need.length,"action required","#8e342d","need")}</div>`+ownerFeedbackPanel()+autoPanel()+
  `<div class="dx-grid"><div class="panel"><h3>Control Status</h3>${dxDonut([["Passed",m.st.Passed,"#2c7a58"],["Failed",m.st.Failed,"#b2433b"],["Not Started",m.st["Not Started"],"#cdc8b8"]],t,t?pctOf(m.st.Passed,t)+"%":"—","pass rate")}</div><div class="panel"><h3>Process Progress</h3>${dxProc(pr)}</div></div>`+
  `<div class="dx-grid"><div class="panel"><h3>Approver Outcomes</h3>${dxDonut([["Approved",m.approved.length,"#2c7a58"],["Awaiting",m.await.length,"#b77a12"],["Sent Back",m.sent.length,"#1f6f78"],["Query",m.query.length,"#16294a"],["Rejected",m.rej.length,"#b2433b"]],m.executed,m.executed?pctOf(m.approved.length,m.executed)+"%":"—","approved")}</div><div class="panel"><h3>Exceptions by Control</h3>${(()=>{let l=vis().filter(c=>c.exceptions>0).sort((x,y)=>y.exceptions-x.exceptions).slice(0,7),mx=Math.max(1,...l.map(c=>c.exceptions));return l.length?l.map(c=>`<div style="display:grid;grid-template-columns:110px 1fr 30px;gap:10px;align-items:center;margin:9px 0;font-size:12px;cursor:pointer" onclick="openFlow(${controls.indexOf(c)},true)" title="${esc(c.process)}"><div style="text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(c.id)}</div><div style="background:#e9e5d9;height:18px"><div class="bar-fill" style="width:${c.exceptions/mx*100}%;min-width:4px;height:100%;background:#b2433b!important"></div></div><b>${c.exceptions}</b></div>`).join(""):'<div class="empty">No exceptions. All executed vis() are clean.</div>'})()}</div></div>`}
@@ -554,13 +559,13 @@ function adDist(L,re,title){let k=null;for(let c of L){k=Object.keys(rawOf(c)).f
  return `<div class="panel"><h3>${esc(title||k)}</h3>${e.map(x=>`<div style="display:grid;grid-template-columns:120px 1fr 30px;gap:10px;align-items:center;margin:9px 0;font-size:12px"><div style="text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(x[0])}">${esc(x[0])}</div><div style="background:#e9e5d9;height:18px"><div class="bar-fill" style="width:${x[1]/mx*100}%;min-width:4px;height:100%;background:#16294a!important"></div></div><b>${x[1]}</b></div>`).join("")}</div>`}
 function renderAdminDash(){let el=document.getElementById("admin-dash");if(!el)return;
  let ps=getProcs();if(adF!=="all"&&!ps.includes(adF))adF="all";
- let L=adL(),files=getRcmFiles(),nf=new Set(files.map(f=>f.fileName)).size,wp=L.filter(c=>c.testingPrompt).length,np=L.length-wp,ex=L.filter(c=>c.lastRun).length,st={Passed:0,Failed:0,"Not Started":0};L.forEach(c=>st[cState(c)]++);
+ let L=adL(),files=getRcmFiles(),nf=rcmUploads().length,wp=L.filter(c=>c.testingPrompt).length,np=L.length-wp,ex=L.filter(c=>c.lastRun).length,st={Passed:0,Failed:0,"Not Started":0};L.forEach(c=>st[cState(c)]++);
  let cov=pctOf(wp,L.length),tile=(l,v,s,c,act)=>dxTile(l,v,s,c,"x").replace("kpiList('x')",act);
  let rows=ps.map((p,i)=>{let l=controls.filter(c=>c.process===p);return{p,i,n:l.length,wp:l.filter(c=>c.testingPrompt).length}}),mx=Math.max(1,...rows.map(r=>r.n));
  let sel=`<select onchange="adSet(this.value)" style="padding:8px 10px;border:1px solid var(--line);border-radius:6px;font-weight:600"><option value="all">All processes</option>${ps.map(p=>`<option value="${esc(p)}"${p===adF?" selected":""}>${esc(p)}</option>`).join("")}</select>`;
  let bars=rows.length?rows.map(r=>`<div class="dx-proc" onclick="adSetI(${r.i})" title="Click to focus on ${esc(r.p)}" style="${r.p===adF?"background:#f2f0ea":""}"><div class="dx-pn"><b>${esc(r.p)}</b><span class="muted">${r.n} control(s) · ${r.wp} with prompt</span></div><div class="dx-stack"><span style="width:${r.wp/mx*100}%;background:#1f6f78"></span><span style="width:${(r.n-r.wp)/mx*100}%;background:#cdc8b8"></span></div><b class="dx-pr">${r.n}</b></div>`).join(""):'<div class="empty">No processes yet.</div>';
 
- let ft=files.slice().reverse().slice(0,8).map(f=>`<tr><td>📎 ${esc(f.fileName)}</td><td><span class="tag">${esc(f.process)}</span></td><td>${f.count}</td><td class="muted">${esc(f.uploadedAt||"")}</td></tr>`).join("");
+ let ft=files.slice().reverse().slice(0,8).map(f=>`<tr><td>📎 RCM</td><td><span class="tag">${esc(f.process)}</span></td><td>${f.count}</td><td class="muted">${esc(rcmShort(f))}</td></tr>`).join("");
  let empty=rows.filter(r=>!r.n).map(r=>r.p),miss=L.filter(c=>!c.testingPrompt).slice(0,8);
  el.innerHTML=`<div class="cx-head"><div><h2>Admin Overview</h2><span>${adF==="all"?"All processes":esc(adF)}</span></div><span style="display:flex;gap:8px">${sel}</span></div>`+
  dxHero("Control Library Health",nf+" RCM file(s) · "+ps.length+" process(es) · "+controls.length+" control(s)",cov,"prompt coverage")+
@@ -572,8 +577,8 @@ function renderHistory(){document.getElementById("history").innerHTML=`<div clas
 function renderAdminProcesses(){
  let ps=getProcObjs(),files=getRcmFiles();
  const inp="padding:9px;border:1px solid #d5d8de;border-radius:7px;width:100%";
- document.getElementById("admin-processes").innerHTML=`<div style="display:flex;justify-content:flex-end;margin:0 0 10px"><button class="btn danger" onclick="resetAll()" title="Erase all processes, RCM, controls and results">Reset All</button></div><div class="panel"><h3>Create New Process</h3><div class="grid2" style="grid-template-columns:1fr 2fr"><div><label class="muted">Process name *</label><input id="newProcName" style="${inp}" placeholder="e.g. Treasury"></div><div><label class="muted">Description</label><input id="newProcDesc" style="${inp}" placeholder="What this process covers"></div></div><br><button class="btn primary" onclick="addProcess()">Create Process</button></div>
- <div class="panel"><h3>Processes</h3><table class="table"><tr><th>Process</th><th>Description</th><th>Linked RCM</th><th>Controls</th><th>Control Owner</th><th></th></tr>${ps.map((p,i)=>`<tr><td><b>${esc(p.name)}</b></td><td>${esc(p.description)||'<span class="muted">—</span>'}</td><td>${files.filter(f=>f.process===p.name).map(f=>esc(f.fileName)).join("<br>")||'<span class="muted">None</span>'}</td><td>${controls.filter(c=>c.process===p.name).length}</td><td>${getOwners(p).length?getOwners(p).map(o=>`<span class="tag">${esc(o)}</span>`).join(" "):'<span class="muted">Unassigned</span>'}<div style="margin-top:6px"><button class="sbtn" onclick="go(\'admin-roles\')">Manage on Owner Roles</button></div></td><td><button class="btn danger" onclick="removeProcess(${i})">Remove</button></td></tr>`).join("")||'<tr><td colspan="6" class="empty">No processes yet. Create one above.</td></tr>'}</table></div>`}
+ document.getElementById("admin-processes").innerHTML=`<div class="panel"><h3>Create New Process</h3><div class="grid2" style="grid-template-columns:1fr 2fr"><div><label class="muted">Process name *</label><input id="newProcName" style="${inp}" placeholder="e.g. Treasury"></div><div><label class="muted">Description</label><input id="newProcDesc" style="${inp}" placeholder="What this process covers"></div></div><br><button class="btn primary" onclick="addProcess()">Create Process</button></div>
+ <div class="panel"><h3>Processes</h3><table class="table"><tr><th>Process</th><th>Description</th><th>Linked RCM</th><th>Controls</th><th>Control Owner</th><th></th></tr>${ps.map((p,i)=>`<tr><td><b>${esc(p.name)}</b></td><td>${esc(p.description)||'<span class="muted">—</span>'}</td><td>${(files.some(f=>f.process===p.name)?"RCM":"")||'<span class="muted">None</span>'}</td><td>${controls.filter(c=>c.process===p.name).length}</td><td>${getOwners(p).length?getOwners(p).map(o=>`<span class="tag">${esc(o)}</span>`).join(" "):'<span class="muted">Unassigned</span>'}<div style="margin-top:6px"><button class="sbtn" onclick="go(\'admin-roles\')">Manage on Owner Roles</button></div></td><td><button class="btn danger" onclick="removeProcess(${i})">Remove</button></td></tr>`).join("")||'<tr><td colspan="6" class="empty">No processes yet. Create one above.</td></tr>'}</table></div>`}
 
 function roleProcs(r){return getProcObjs().filter(p=>getOwners(p).includes(r))}
 function addRole(){let el=document.getElementById("newRoleName"),n=(el.value||"").replace(/\s+/g," ").trim();if(!n)return toast("Role name is required");if(n.length>40)return toast("Role name is too long (max 40 characters)");let rs=getRoles();if(rs.some(r=>r.toLowerCase()===n.toLowerCase()))return toast("Role already exists");rs.push(n);setRoles(rs);renderAll();toast("Role added: "+n+". Now map its processes below.")}
@@ -591,9 +596,9 @@ let rcmPending=null,rcmReport=null;
 function parseCSV(t){let rows=[],r=[],f="",q=false;for(let i=0;i<t.length;i++){let c=t[i];if(q){if(c==='"'){if(t[i+1]==='"'){f+='"';i++}else q=false}else f+=c}else if(c==='"')q=true;else if(c===","){r.push(f);f=""}else if(c==="\n"||c==="\r"){if(c==="\r"&&t[i+1]==="\n")i++;r.push(f);f="";rows.push(r);r=[]}else f+=c}if(f!==""||r.length){r.push(f);rows.push(r)}return rows.filter(x=>x.some(y=>y.trim()))}
 function renderAdminRcm(){
  let files=getRcmFiles(),ps=getProcs(),pend=rcmPending;
- let link=rcmReport?`<div class="result ${rcmReport.skipped.length?"warn":"ok"}"><h4>${esc(rcmReport.fileName)} — auto-mapped using the Process column</h4>${rcmReport.mapped.length?`<table class="table"><tr><th>Process</th><th>Controls imported</th></tr>${rcmReport.mapped.map(m=>`<tr><td><b>${esc(m.process)}</b></td><td>${m.count}</td></tr>`).join("")}</table>`:""}${rcmReport.skipped.length?`<div class="exception"><b>${rcmReport.skipped.reduce((n,x)=>n+x.count,0)} control(s) NOT imported</b> because their Process value does not match any process in Process Management: ${rcmReport.skipped.map(x=>"<b>"+esc(x.value||"(blank)")+"</b> ("+x.count+")").join(", ")}. Create the process (exact same name) in Process Management and upload the RCM again.</div>`:""}</div>`:"";
- document.getElementById("admin-rcm").innerHTML=`<div class="panel"><h3>RCM Upload</h3><p class="muted">Upload an RCM CSV. The RCM must have a <b>Process</b> column. Each control is automatically mapped to the process of the same name listed in Process Management (no manual mapping).</p><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:4px"><button class="btn secondary" id="rcmOD" title="Reads the newest file in OneDrive: IFC / RCM" style="padding:5px 12px;font-size:12px;font-weight:500;background:transparent;border:1px solid #c9c5b8;color:#4a5568;cursor:pointer">Auto Upload</button><span class="muted" style="font-size:12px">or choose a file manually:</span><input type="file" id="rcmFile"></div>${link}</div>
- <div class="panel"><h3>Uploaded RCM Files</h3>${files.length?`<table class="table"><tr><th>File</th><th>Linked Process</th><th>Controls</th><th>Uploaded</th></tr>${files.slice().reverse().map(f=>`<tr><td><b>${esc(f.fileName)}</b></td><td>${esc(f.process)}</td><td>${f.count}</td><td>${esc(f.uploadedAt)}</td></tr>`).join("")}</table>`:'<div class="empty">No RCM files uploaded yet.</div>'}</div>`;
+ let link=rcmReport?`<div class="result ${rcmReport.skipped.length?"warn":"ok"}"><h4>RCM — auto-mapped using the Process column</h4>${rcmReport.mapped.length?`<table class="table"><tr><th>Process</th><th>Controls imported</th></tr>${rcmReport.mapped.map(m=>`<tr><td><b>${esc(m.process)}</b></td><td>${m.count}</td></tr>`).join("")}</table>`:""}${rcmReport.skipped.length?`<div class="exception"><b>${rcmReport.skipped.reduce((n,x)=>n+x.count,0)} control(s) NOT imported</b> because their Process value does not match any process in Process Management: ${rcmReport.skipped.map(x=>"<b>"+esc(x.value||"(blank)")+"</b> ("+x.count+")").join(", ")}. Create the process (exact same name) in Process Management and upload the RCM again.</div>`:""}</div>`:"";
+ document.getElementById("admin-rcm").innerHTML=`<div class="panel"><h3>RCM Upload</h3><p class="muted">Upload an RCM file. The RCM must have a <b>Process</b> column. Each control is automatically mapped to the process of the same name listed in Process Management (no manual mapping).</p><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:4px"><button class="btn secondary" id="rcmOD" title="Reads the newest file in OneDrive: IFC / RCM" style="padding:5px 12px;font-size:12px;font-weight:500;background:transparent;border:1px solid #c9c5b8;color:#4a5568;cursor:pointer">Auto Upload</button><span class="muted" style="font-size:12px">or choose a file manually:</span><input type="file" id="rcmFile"></div>${link}</div>
+ <div class="panel"><h3>Uploaded RCM Files</h3>${files.length?`<table class="table"><tr><th>File</th><th>Linked Processes</th><th>Controls</th><th>Uploaded</th></tr>${rcmUploads().reverse().map(u=>`<tr><td><b>${esc(u.fileName)}</b></td><td>${u.procs}</td><td>${u.count}</td><td>${esc(u.when)}</td></tr>`).join("")}</table>`:'<div class="empty">No RCM files uploaded yet.</div>'}</div>`;
  document.getElementById("rcmFile").onchange=e=>{let f=e.target.files[0];if(!f)return;readRcmRows(f).then(rows=>handleRcmRows(f.name,rows)).catch(err=>toast("Could not read file: "+err.message))};
 document.getElementById("rcmOD").onclick=rcmFromOneDrive;
 }
@@ -656,10 +661,10 @@ function autoImportRcm(fileName,rows){
  if(!ps.length){rcmReport=null;renderAdminRcm();return toast("No processes exist yet. Create the processes in Process Management first, then upload the RCM.",true)}
  let groups={},skippedMap={};
  rows.forEach(x=>{let p=matchProcess(x.procVal,ps);if(p){(groups[p]=groups[p]||[]).push(x)}else{let k=x.procVal||"";skippedMap[k]=(skippedMap[k]||0)+1}});
- let mapped=[],files=getRcmFiles();
+ let mapped=[],files=getRcmFiles(),_ts=Date.now(),_at=new Date(_ts).toLocaleString();
  Object.keys(groups).forEach(proc=>{let list=groups[proc],seq=controls.filter(c=>c.process===proc).length;
   list.forEach(x=>{if(!x.id)x.id=proc.replace(/[^A-Za-z0-9]/g,"").slice(0,4).toUpperCase()+"-"+String(++seq).padStart(3,"0");let i=controls.findIndex(c=>c.id===x.id);let n={...x,process:proc,status:"Pending",exceptions:0};delete n.procVal;if(i>=0){let u={...x,process:proc};delete u.procVal;controls[i]={...controls[i],...u}}else{let sp=getPrompts()[n.id];if(sp&&sp.prompt)n.testingPrompt=sp.prompt;controls.push(n)}});
-  files.push({fileName:fileName,process:proc,count:list.length,uploadedAt:new Date().toLocaleString()});mapped.push({process:proc,count:list.length})});
+  files.push({fileName:fileName,process:proc,count:list.length,uploadedAt:_at,ts:_ts});mapped.push({process:proc,count:list.length})});
  let skipped=Object.keys(skippedMap).map(k=>({value:k,count:skippedMap[k]}));
  setRcmFiles(files);rcmReport={fileName,mapped,skipped};rcmPending=null;renderAll();
  let tot=mapped.reduce((n,m)=>n+m.count,0);
@@ -673,7 +678,7 @@ function renderAdminControls(){renderCtlView("admin")}
 function renderControls(){renderCtlView("owner")}
 function renderCtlView(k){
  let st=ctlState[k],procs=[...new Set(vis().map(c=>c.process).filter(Boolean))].sort();
- document.getElementById(ctlHost[k]).innerHTML=`<div class="panel"><div class="ctl-bar"><input id="${k}Q" placeholder="Search vis()..." value="${esc(st.q)}"><select id="${k}Proc"><option value="">All processes</option>${procs.map(v=>`<option ${v===st.proc?"selected":""}>${esc(v)}</option>`).join("")}</select><span class="cnt" id="${k}Cnt"></span>${k==="admin"?`<input type="file" id="promptFile" accept=".xlsx,.xls,.csv" style="display:none" onchange="uploadPrompts(this)"><button class="btn secondary" onclick="document.getElementById('promptFile').click()" title="Excel with Control ID, Risk, Control Description and Prompt">Upload Prompts</button><button class="btn secondary" onclick="openPrompts()" title="All testing prompts, ready to copy">Saved Prompts</button><button class="btn secondary" onclick="go('admin-rcm')">+ Upload RCM</button><button class="btn danger" onclick="resetRcm()" title="Removes the uploaded RCM and its vis(). Processes are kept.">Reset</button>`:""}</div><div id="${k}Body" style="overflow-x:auto"></div></div>`;
+ document.getElementById(ctlHost[k]).innerHTML=`<div class="panel"><div class="ctl-bar"><input id="${k}Q" placeholder="Search vis()..." value="${esc(st.q)}"><select id="${k}Proc"><option value="">All processes</option>${procs.map(v=>`<option ${v===st.proc?"selected":""}>${esc(v)}</option>`).join("")}</select><span class="cnt" id="${k}Cnt"></span>${k==="admin"?`<input type="file" id="promptFile" accept=".xlsx,.xls,.csv" style="display:none" onchange="uploadPrompts(this)"><button class="btn secondary" onclick="document.getElementById('promptFile').click()" title="Excel with Control ID, Risk, Control Description and Prompt">Upload Prompts</button><button class="btn secondary" onclick="openPrompts()" title="All testing prompts, ready to copy">Saved Prompts</button><button class="btn secondary" onclick="go('admin-rcm')">+ Upload RCM</button>`:""}</div><div id="${k}Body" style="overflow-x:auto"></div></div>`;
  document.getElementById(k+"Q").oninput=e=>{st.q=e.target.value;st.page=1;fillCtl(k)};
  document.getElementById(k+"Proc").onchange=e=>{st.proc=e.target.value;st.page=1;fillCtl(k)};
  fillCtl(k);
@@ -933,7 +938,10 @@ odChip();setInterval(odChip,60000);
   toast("Went back one step"+(stack.length?" ("+stack.length+" more available)":""))};
  function viewReset(){ctlState.admin={q:"",proc:"",page:1};ctlState.owner={q:"",proc:"",page:1};renderAll();window.scrollTo(0,0);toast("Page reset")}
  var VIEW="This resets the search, filters and page number on this page. No data is deleted.";
+ var RC={msg:"This removes the uploaded RCM and its controls, run results and history for them. Your processes are kept.",fn:function(){window._rok=1;Promise.resolve(resetRcm()).finally(function(){window._rok=0})}};
  var PAGES={
+  "home":{msg:"This clears run results, approver feedback, run history and activity. The Control Library (controls and testing prompts) is not changed.",fn:function(){window._rok=1;Promise.resolve(resetDashboard()).finally(function(){window._rok=0})}},
+  "controls":RC,"admin-controls":RC,
   "admin-rcm":{msg:"This clears the uploaded RCM files list and the controls imported from it. Your processes are kept.",fn:function(){window._rok=1;Promise.resolve(resetRcm()).finally(function(){window._rok=0})}},
   "admin-processes":{msg:"This removes all processes. Controls, RCM files and roles are not touched.",fn:function(){setProcs([]);renderAll();toast("Processes removed")}},
   "admin-roles":{msg:"This restores the default owner roles and clears which processes each role owns. Processes and controls are not touched.",fn:function(){localStorage.removeItem("aglius_roles");var po=getProcObjs();po.forEach(function(p){p.owners=[];delete p.owner});setProcs(po);try{fillOwnerSelect()}catch(e){}renderAll();toast("Roles reset")}}
@@ -943,6 +951,9 @@ odChip();setInterval(odChip,60000);
   askBox("Are you sure?",R.msg+"\n\nOnly this page is reset. You can undo it with the Back button.","Yes, reset this page",R.fn)};
  document.getElementById("sbBack").onclick=function(){pgBack()};
  document.getElementById("sbReset").onclick=function(){pgReset()};
+ document.getElementById("sbResetAll").onclick=function(){
+  askBox("Erase entire data?","Reset All will ERASE THE ENTIRE DATA: all processes, the RCM and controls, run results, approver feedback, run history and activity.\n\nThis cannot be undone, and Back history is cleared too.","Yes, erase everything",function(){
+   window._rok=1;Promise.resolve(resetAll()).finally(function(){window._rok=0;stack.length=0;last=snap();upd()})})};
  upd();
 })();
 </script>
