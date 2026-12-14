@@ -194,7 +194,7 @@ const titles={home:"IFC Dashboard",autoruns:"Automated Runs",controls:"Control L
 function landing(){let r=document.getElementById("role").value;return r==="Admin"?"admin-dash":r==="CXO"?"cxo":"home"}
 function ownerName(){let v=document.getElementById("ownerRole");return v?v.value:""}
 function actor(){let r=document.getElementById("role").value;return r==="Control Owner"?"Control Owner · "+ownerName():r}
-(function(){let o=document.getElementById("ownerRole");fillOwnerSelect();try{let v=localStorage.getItem("aglius_owner_role");if(v&&[...o.options].some(x=>x.value===v))o.value=v}catch(e){}o.onchange=()=>{try{localStorage.setItem("aglius_owner_role",o.value)}catch(e){}renderRoleNav();renderHome()}})();
+(function(){let o=document.getElementById("ownerRole");fillOwnerSelect();try{let v=localStorage.getItem("aglius_owner_role");if(v&&[...o.options].some(x=>x.value===v))o.value=v}catch(e){}o.onchange=()=>{try{localStorage.setItem("aglius_owner_role",o.value)}catch(e){}renderAll();showPage(curPage()||landing())}})();
 function getRoles(){const D=["HR Head","Finance Controller","Procurement Head","IT Head","Credit Control Manager","Plant Head","Fixed Asset Accountant"];let v=null;try{v=JSON.parse(localStorage.getItem("aglius_roles"))}catch(e){}return Array.isArray(v)&&v.length?v:D.slice()}
 function setRoles(r){localStorage.setItem("aglius_roles",JSON.stringify(r));pushState()}
 function fillOwnerSelect(){let o=document.getElementById("ownerRole");if(!o)return;let cur=o.value;try{cur=cur||localStorage.getItem("aglius_owner_role")||""}catch(e){}let rs=getRoles();o.innerHTML=rs.map(r=>`<option>${esc(r)}</option>`).join("");o.value=rs.includes(cur)?cur:rs[0]}
@@ -241,7 +241,7 @@ function showPage(page){
  renderRoleNav();
 }
 window.addEventListener("hashchange",()=>{syncRole();showPage(curPage()||landing())});
-document.getElementById("role").onchange=e=>{let r=e.target.value;renderRoleNav();renderHome();go(landing())};
+document.getElementById("role").onchange=e=>{renderAll();go(landing())};
 function addEvent(id,event){events.push({id,event,time:new Date().toLocaleString()});save()}
 function counts(){return{total:vis().length,passed:vis().filter(x=>x.status==="Passed").length,exc:vis().reduce((a,x)=>a+x.exceptions,0),queue:vis().filter(x=>x.status==="Pending Approval").length,executed:vis().filter(x=>x.status!=="Pending").length}}
 function closeProcResults(){document.getElementById("procBg").classList.remove("show")}
@@ -833,7 +833,7 @@ async function resetAll(){
  controls=[];events=[];localStorage.removeItem("aglius_processes");localStorage.removeItem("aglius_rcm_files");rcmReport=null;
  try{await fetch("/api/auto/clearlog",{method:"POST"})}catch(e){}
  renderAll();pushState();toast("Everything has been reset")}
-function renderProcList(){let ps=visProcs();document.getElementById("procList").innerHTML=ps.map(p=>`<div class="process-mini">${esc(p)}</div>`).join("")||'<div class="process-mini">None yet</div>'}
+function renderProcList(){let ps=visProcs();document.getElementById("procList").innerHTML=ps.map(p=>`<div class="process-mini">${esc(p)}</div>`).join("")||`<div class="process-mini">${ownerScoped()?"No processes assigned":"None yet"}</div>`}
 /* ---- Saved testing prompts: kept separately, so Reset and Reset All never erase them ---- */
 function getPrompts(){try{return JSON.parse(localStorage.getItem("aglius_prompts"))||{}}catch(e){return{}}}
 function syncPrompts(){let p=getPrompts(),ch=false;controls.forEach(c=>{if(c.testingPrompt){if(!p[c.id]||p[c.id].prompt!==c.testingPrompt){p[c.id]={...(p[c.id]||{}),process:c.process,prompt:c.testingPrompt,at:new Date().toLocaleString()};ch=true}}else if(p[c.id]&&p[c.id].prompt){c.testingPrompt=p[c.id].prompt}});if(ch)try{localStorage.setItem("aglius_prompts",JSON.stringify(p))}catch(e){}}
