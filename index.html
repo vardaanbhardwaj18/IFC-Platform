@@ -128,6 +128,10 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:var(--ink)!import
 .msBar{display:none!important}
 .sbtn.quiet{font-weight:500;color:#4a5568;background:transparent;border-color:#d6d1c2}.sbtn.quiet:hover{color:#16294a;border-color:#16294a;background:#fff}.sbtn.quiet:disabled{opacity:.5;cursor:default}
 #entSel option{color:#111}
+.lt{cursor:help;display:inline-block;max-width:190px;white-space:normal;line-height:1.35;border-bottom:1px dotted #9aa1ad}
+.lt-more{color:#b08a4a;font-size:10px;text-transform:uppercase;letter-spacing:.06em}
+#ltTip{position:fixed;display:none;z-index:2147483646;max-width:460px;max-height:60vh;overflow:auto;background:#0e1a2b;color:#fff;border-left:4px solid #b08a4a;padding:12px 14px;font-size:12.5px;line-height:1.55;border-radius:2px;box-shadow:0 10px 30px rgba(0,0,0,.35);white-space:pre-wrap;word-break:break-word;pointer-events:none}
+
 #rcmFile{font-size:12px;color:#6b7280}
 #rcmFile::file-selector-button{background:transparent;border:1px solid #c9c5b8;color:#4a5568;border-radius:3px;padding:4px 10px;font-size:12px;margin-right:10px;cursor:pointer;transition:.15s}
 #rcmFile::file-selector-button:hover{border-color:#16294a;color:#16294a}
@@ -690,13 +694,21 @@ function renderCtlView(k){
  document.getElementById(k+"Proc").onchange=e=>{st.proc=e.target.value;st.page=1;fillCtl(k)};
  fillCtl(k);
 }
+/* Admin Control Library: cells with more than 20 words show a short preview; hover shows the full text */
+function longCell(v){v=String(v==null?"":v).trim();if(!v)return"—";var w=v.split(/\s+/);if(w.length<=20)return esc(v);return '<span class="lt" data-full="'+esc(v)+'">'+esc(w.slice(0,6).join(" "))+'&hellip; <b class="lt-more">more</b></span>'}
+(function(){var tip=null;function mk(){if(!tip){tip=document.createElement("div");tip.id="ltTip";document.body.appendChild(tip)}return tip}
+ function pos(e){var t=mk(),x=e.clientX+16,y=e.clientY+16,w=t.offsetWidth,h=t.offsetHeight;if(x+w>innerWidth-10)x=Math.max(10,e.clientX-w-16);if(y+h>innerHeight-10)y=Math.max(10,e.clientY-h-16);t.style.left=x+"px";t.style.top=y+"px"}
+ document.addEventListener("mouseover",function(e){var n=e.target.closest&&e.target.closest(".lt");if(!n)return;var t=mk();t.textContent=n.getAttribute("data-full");t.style.display="block";pos(e)});
+ document.addEventListener("mousemove",function(e){if(tip&&tip.style.display==="block")pos(e)});
+ document.addEventListener("mouseout",function(e){var n=e.target.closest&&e.target.closest(".lt");if(n&&tip)tip.style.display="none"});
+})();
 function fillCtl(k){
  let st=ctlState[k],q=st.q.toLowerCase(),cols=ctlCols();
  let list=vis().filter(c=>(!st.proc||c.process===st.proc)&&(!q||(Object.values(rawOf(c)).join(" ")+" "+c.process).toLowerCase().includes(q)));
  let pages=Math.max(1,Math.ceil(list.length/CTL_PAGE));if(st.page>pages)st.page=pages;
  let rows=list.slice((st.page-1)*CTL_PAGE,st.page*CTL_PAGE);
  document.getElementById(k+"Cnt").textContent=list.length+" controls";
- document.getElementById(k+"Body").innerHTML=`<table class="table"><tr><th>Linked Process</th>${cols.map(x=>`<th>${esc(x)}</th>`).join("")}<th></th></tr>${rows.map(c=>{let r=rawOf(c);return `<tr><td><span class="tag">${esc(c.process)}</span></td>${cols.map(x=>`<td>${esc(r[x])||"—"}</td>`).join("")}<td style="white-space:nowrap"><button class="icon" title="View" onclick="viewControl('${esc(c.id)}')">👁</button>${k==="admin"?`<button class="btn secondary" style="padding:4px 9px;font-size:11px" onclick="manageControl(${controls.indexOf(c)})">Manage</button>`:`<button class="btn primary" style="padding:4px 9px;font-size:11px" onclick="openFlow(${controls.indexOf(c)})">Generate Flow</button>${c.lastRun?`<button class="icon" title="Last result" onclick="openFlow(${controls.indexOf(c)},true)">📊</button>`:""}`}<button class="icon" title="Delete" onclick="deleteControl('${esc(c.id)}')">🗑</button></td></tr>`}).join("")||`<tr><td colspan="${cols.length+2}" class="empty">No vis() found. Upload an RCM to add vis().</td></tr>`}</table><div class="pager"><b>${list.length} vis()</b><button onclick="ctlPage('${k}',${st.page-1})">‹</button>${Array.from({length:pages},(_,i)=>`<button class="${i+1===st.page?"cur":""}" onclick="ctlPage('${k}',${i+1})">${i+1}</button>`).join("")}<button onclick="ctlPage('${k}',${st.page+1})">›</button></div>`;
+ document.getElementById(k+"Body").innerHTML=`<table class="table"><tr><th>Linked Process</th>${cols.map(x=>`<th>${esc(x)}</th>`).join("")}<th></th></tr>${rows.map(c=>{let r=rawOf(c);return `<tr><td><span class="tag">${esc(c.process)}</span></td>${cols.map(x=>`<td>${k==="admin"?longCell(r[x]):(esc(r[x])||"—")}</td>`).join("")}<td style="white-space:nowrap"><button class="icon" title="View" onclick="viewControl('${esc(c.id)}')">👁</button>${k==="admin"?`<button class="btn secondary" style="padding:4px 9px;font-size:11px" onclick="manageControl(${controls.indexOf(c)})">Manage</button>`:`<button class="btn primary" style="padding:4px 9px;font-size:11px" onclick="openFlow(${controls.indexOf(c)})">Generate Flow</button>${c.lastRun?`<button class="icon" title="Last result" onclick="openFlow(${controls.indexOf(c)},true)">📊</button>`:""}`}<button class="icon" title="Delete" onclick="deleteControl('${esc(c.id)}')">🗑</button></td></tr>`}).join("")||`<tr><td colspan="${cols.length+2}" class="empty">No vis() found. Upload an RCM to add vis().</td></tr>`}</table><div class="pager"><b>${list.length} vis()</b><button onclick="ctlPage('${k}',${st.page-1})">‹</button>${Array.from({length:pages},(_,i)=>`<button class="${i+1===st.page?"cur":""}" onclick="ctlPage('${k}',${i+1})">${i+1}</button>`).join("")}<button onclick="ctlPage('${k}',${st.page+1})">›</button></div>`;
 }
 function ctlPage(k,n){ctlState[k].page=Math.max(1,n);fillCtl(k)}
 function viewControl(id){let c=controls.find(x=>x.id===id);if(!c)return;alert("Linked Process: "+c.process+"\n"+Object.entries(rawOf(c)).map(x=>x[0]+": "+(x[1]||"—")).join("\n"))}
