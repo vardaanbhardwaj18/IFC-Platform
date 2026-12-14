@@ -131,7 +131,7 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:var(--ink)!import
 <select id="role">
 <option>Control Owner</option><option>Control Approver</option><option>CXO</option><option>Admin</option>
 </select>
-<select id="ownerRole" title="Control Owner role" style="display:none"><option>HR Head</option><option>Finance Controller</option><option>Procurement Head</option><option>IT Head</option><option>Credit Control Manager</option><option>Plant Head</option><option>Fixed Asset Accountant</option></select></div>
+<select id="ownerRole" title="Control Owner role" style="display:none"><option>Finance Controller</option><option>Procurement Controller</option><option>Supply Chain / Operations Controller</option><option>Legal &amp; Compliance Controller</option><option>HR Controller</option><option>IT Controller</option><option>Business Operations Controller</option></select></div>
 </div>
 
 <section id="home" class="page active"></section>
@@ -192,12 +192,21 @@ function kpi(label,val,cls=""){return `<div class="card"><div class="label">${la
 const adminNav=[["admin-dash","Dashboard"],["admin-processes","Process Management"],["admin-roles","Owner Roles"],["admin-rcm","RCM Upload"],["admin-controls","Controls"]];
 const titles={home:"IFC Dashboard",autoruns:"Automated Runs",controls:"Control Library",execute:"Execute Control",approver:"Approver Queue",manager:"Control Manager Dashboard",cxo:"CXO Executive Dashboard",history:"Audit Trail","admin-dash":"Admin · Dashboard","admin-processes":"Admin · Process Management","admin-roles":"Admin · Owner Roles","admin-rcm":"Admin · RCM Upload","admin-controls":"Admin · Controls"};
 function landing(){let r=document.getElementById("role").value;return r==="Admin"?"admin-dash":r==="CXO"?"cxo":"home"}
+function migrateRoles(){try{if(localStorage.getItem("aglius_roles_v2"))return;
+const MAP={"HR Head":"HR Controller","Finance Controller":"Finance Controller","Procurement Head":"Procurement Controller","IT Head":"IT Controller","Credit Control Manager":"Finance Controller","Plant Head":"Supply Chain / Operations Controller","Fixed Asset Accountant":"Finance Controller"};
+const NEW=["Finance Controller", "Procurement Controller", "Supply Chain / Operations Controller", "Legal & Compliance Controller", "HR Controller", "IT Controller", "Business Operations Controller"];
+let old=null;try{old=JSON.parse(localStorage.getItem("aglius_roles"))}catch(e){}
+let custom=Array.isArray(old)?old.filter(r=>!(r in MAP)&&!NEW.includes(r)):[];
+localStorage.setItem("aglius_roles",JSON.stringify(NEW.concat(custom)));
+let po=getProcObjs();po.forEach(p=>{let ow=getOwners(p).map(r=>MAP[r]||r);p.owners=ow.filter((r,i)=>ow.indexOf(r)===i);delete p.owner});localStorage.setItem("aglius_processes",JSON.stringify(po));
+localStorage.removeItem("aglius_owner_role");
+localStorage.setItem("aglius_roles_v2","1");pushState()}catch(e){}}
 function ownerName(){let v=document.getElementById("ownerRole");return v?v.value:""}
 function isAllView(){return ownerScoped()&&ownerName()==="All"}
 function blockAll(){if(isAllView()){toast("Select a role to run controls");return true}return false}
 function actor(){let r=document.getElementById("role").value;return r==="Control Owner"?"Control Owner · "+ownerName():r}
-(function(){let o=document.getElementById("ownerRole");fillOwnerSelect();try{let v=localStorage.getItem("aglius_owner_role");if(v&&[...o.options].some(x=>x.value===v))o.value=v}catch(e){}o.onchange=()=>{try{localStorage.setItem("aglius_owner_role",o.value)}catch(e){}renderAll();showPage(curPage()||landing())}})();
-function getRoles(){const D=["HR Head","Finance Controller","Procurement Head","IT Head","Credit Control Manager","Plant Head","Fixed Asset Accountant"];let v=null;try{v=JSON.parse(localStorage.getItem("aglius_roles"))}catch(e){}return Array.isArray(v)&&v.length?v:D.slice()}
+(function(){migrateRoles();let o=document.getElementById("ownerRole");fillOwnerSelect();try{let v=localStorage.getItem("aglius_owner_role");if(v&&[...o.options].some(x=>x.value===v))o.value=v}catch(e){}o.onchange=()=>{try{localStorage.setItem("aglius_owner_role",o.value)}catch(e){}renderAll();showPage(curPage()||landing())}})();
+function getRoles(){const D=["Finance Controller", "Procurement Controller", "Supply Chain / Operations Controller", "Legal & Compliance Controller", "HR Controller", "IT Controller", "Business Operations Controller"];let v=null;try{v=JSON.parse(localStorage.getItem("aglius_roles"))}catch(e){}return Array.isArray(v)&&v.length?v:D.slice()}
 function setRoles(r){localStorage.setItem("aglius_roles",JSON.stringify(r));pushState()}
 function fillOwnerSelect(){let o=document.getElementById("ownerRole");if(!o)return;let cur=o.value;try{cur=cur||localStorage.getItem("aglius_owner_role")||""}catch(e){}let rs=getRoles();o.innerHTML=`<option>All</option>`+rs.map(r=>`<option>${esc(r)}</option>`).join("");o.value=(cur==="All"||rs.includes(cur))?cur:rs[0]}
 function ownerScoped(){return document.getElementById("role").value==="Control Owner"}
