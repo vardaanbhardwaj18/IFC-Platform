@@ -580,11 +580,18 @@ function parseCSV(t){let rows=[],r=[],f="",q=false;for(let i=0;i<t.length;i++){l
 function renderAdminRcm(){
  let files=getRcmFiles(),ps=getProcs(),pend=rcmPending;
  let link=rcmReport?`<div class="result ${rcmReport.skipped.length?"warn":"ok"}"><h4>${esc(rcmReport.fileName)} — auto-mapped using the Process column</h4>${rcmReport.mapped.length?`<table class="table"><tr><th>Process</th><th>Controls imported</th></tr>${rcmReport.mapped.map(m=>`<tr><td><b>${esc(m.process)}</b></td><td>${m.count}</td></tr>`).join("")}</table>`:""}${rcmReport.skipped.length?`<div class="exception"><b>${rcmReport.skipped.reduce((n,x)=>n+x.count,0)} control(s) NOT imported</b> because their Process value does not match any process in Process Management: ${rcmReport.skipped.map(x=>"<b>"+esc(x.value||"(blank)")+"</b> ("+x.count+")").join(", ")}. Create the process (exact same name) in Process Management and upload the RCM again.</div>`:""}</div>`:"";
- document.getElementById("admin-rcm").innerHTML=`<div class="panel"><h3>RCM Upload</h3><p class="muted">Upload an RCM CSV. The RCM must have a <b>Process</b> column. Each control is automatically mapped to the process of the same name listed in Process Management (no manual mapping).</p><input type="file" id="rcmFile">${link}</div>
+ document.getElementById("admin-rcm").innerHTML=`<div class="panel"><h3>RCM Upload</h3><p class="muted">Upload an RCM CSV. The RCM must have a <b>Process</b> column. Each control is automatically mapped to the process of the same name listed in Process Management (no manual mapping).</p><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:4px"><button class="btn secondary" id="rcmOD" title="Reads the newest file in OneDrive: IFC / RCM" style="padding:5px 12px;font-size:12px;font-weight:500;background:transparent;border:1px solid #c9c5b8;color:#4a5568;cursor:pointer">Upload from OneDrive</button><span class="muted" style="font-size:12px">or choose a file manually:</span><input type="file" id="rcmFile"></div>${link}</div>
  <div class="panel"><h3>Uploaded RCM Files</h3>${files.length?`<table class="table"><tr><th>File</th><th>Linked Process</th><th>Controls</th><th>Uploaded</th></tr>${files.slice().reverse().map(f=>`<tr><td><b>${esc(f.fileName)}</b></td><td>${esc(f.process)}</td><td>${f.count}</td><td>${esc(f.uploadedAt)}</td></tr>`).join("")}</table>`:'<div class="empty">No RCM files uploaded yet.</div>'}</div>`;
- document.getElementById("rcmFile").onchange=e=>{let f=e.target.files[0];if(!f)return;readRcmRows(f).then(rows=>{
-  while(rows.length>1&&rows[0].filter(x=>String(x).trim()).length<2)rows.shift();
+ document.getElementById("rcmFile").onchange=e=>{let f=e.target.files[0];if(!f)return;readRcmRows(f).then(rows=>handleRcmRows(f.name,rows)).catch(err=>toast("Could not read file: "+err.message))};
+document.getElementById("rcmOD").onclick=rcmFromOneDrive;
+}
+
+function normCol(x){return String(x||"").toLowerCase().replace(/[^a-z0-9]/g,"")}
+function handleRcmRows(fileName,rows){
+ while(rows.length>1&&rows[0].filter(x=>String(x).trim()).length<2)rows.shift();
   let H=(rows.shift()||[]).map((x,i)=>String(x).trim()||"Column "+(i+1)),h=H.map(x=>x.toLowerCase().replace(/[^a-z0-9]/g,""));
+ let prev=null;try{prev=JSON.parse(localStorage.getItem("aglius_rcm_cols"))}catch(e){}
+ let go=()=>{
   let col=(names,fallback)=>{for(const n of names){let i=h.indexOf(n);if(i>=0)return i}return fallback};
   let iId=col(["controlid","id","controlno","controlnumber","controlref","controlcode"],0),
    iRisk=col(["risk","riskdescription"],-1),
@@ -602,8 +609,16 @@ function renderAdminRcm(){
   let list=rows.map(r=>({procVal:g(r,iProc),id:g(r,iId),risk:g(r,iRisk),desc:g(r,iDesc),evidence:g(r,iEv),type:g(r,iType),owner:g(r,iOwner),system:g(r,iSys),cls:g(r,iCls),freq:g(r,iFreq),cstatus:g(r,iCst),wf:g(r,iWf),raw:Object.fromEntries(H.map((n,i)=>[n||"Column "+(i+1),String(r[i]==null?"":r[i]).trim()]))}));
   if(!list.length){rcmPending=null;renderAdminRcm();return toast("File has no data rows")}
   if(iProc<0){rcmReport=null;renderAdminRcm();return toast("Could not import: the RCM has no 'Process' column. Add a column named Process and upload again.",true)}
-  autoImportRcm(f.name,list)}).catch(err=>toast("Could not read file: "+err.message))};
-}
+  try{localStorage.setItem("aglius_rcm_cols",JSON.stringify(H))}catch(e){}
+  autoImportRcm(fileName,list)};
+ if(prev&&prev.length){let pn=prev.map(normCol),cn=H.map(normCol),miss=prev.filter((x,i)=>!cn.includes(pn[i])),added=H.filter((x,i)=>!pn.includes(cn[i]));
+  if(miss.length||added.length)return askBox("RCM structure is different","This RCM does not have the same columns as the previous RCM.\n\n"+(miss.length?"Missing columns: "+miss.join(", ")+"\n":"")+(added.length?"New columns: "+added.join(", ")+"\n":"")+"\nDo you still want to upload it?","Upload anyway",go)}
+ go()}
+async function rcmFromOneDrive(){
+ let b=document.getElementById("rcmOD");if(b){b.disabled=true;b.textContent="Reading..."}
+ try{let r=await fetch("/api/rcm/onedrive"),j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||("Server error "+r.status));
+  handleRcmRows(j.name,j.rows)}catch(e){toast("Could not load RCM from OneDrive: "+e.message,true)}
+ finally{let b2=document.getElementById("rcmOD");if(b2){b2.disabled=false;b2.textContent="Upload from OneDrive"}}}
 function readRcmRows(f){
  return new Promise((res,rej)=>{
   let isXls=/\.(xlsx|xlsm|xls)$/i.test(f.name),rd=new FileReader();
@@ -836,12 +851,12 @@ function saveManage(){
 function deleteControl(id){let i=controls.findIndex(c=>c.id===id);if(i<0||!confirm("Delete "+id+"?"))return;controls.splice(i,1);renderAll()}
 async function resetRcm(){
  if(!window._rok)return askBox("Reset Data","Are you sure you want to reset the Control Library?\n\nThe uploaded RCM and all its controls, run results and history will be removed. Your processes will be kept.","Reset",()=>{window._rok=1;Promise.resolve(resetRcm()).finally(()=>{window._rok=0})});
- controls=[];events=[];localStorage.removeItem("aglius_rcm_files");rcmReport=null;
+ controls=[];events=[];localStorage.removeItem("aglius_rcm_files");localStorage.removeItem("aglius_rcm_cols");rcmReport=null;
  try{await fetch("/api/auto/clearlog",{method:"POST"})}catch(e){}
  renderAll();pushState();toast("RCM and controls removed. Processes are kept.")}
 async function resetAll(){
  if(!window._rok)return askBox("Reset All Data","Are you sure you want to RESET ALL?\n\nThis erases everything: all processes, the RCM and controls, run results, approver feedback, run history and activity. This cannot be undone.","Reset All",()=>{window._rok=1;Promise.resolve(resetAll()).finally(()=>{window._rok=0})});
- controls=[];events=[];localStorage.removeItem("aglius_processes");localStorage.removeItem("aglius_rcm_files");rcmReport=null;
+ controls=[];events=[];localStorage.removeItem("aglius_processes");localStorage.removeItem("aglius_rcm_files");localStorage.removeItem("aglius_rcm_cols");rcmReport=null;
  try{await fetch("/api/auto/clearlog",{method:"POST"})}catch(e){}
  renderAll();pushState();toast("Everything has been reset")}
 function renderProcList(){let ps=visProcs();document.getElementById("procList").innerHTML=ps.map(p=>`<div class="process-mini">${esc(p)}</div>`).join("")||`<div class="process-mini">${ownerScoped()?"No processes assigned":"None yet"}</div>`}
