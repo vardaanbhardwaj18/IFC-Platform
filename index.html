@@ -193,14 +193,16 @@ const adminNav=[["admin-dash","Dashboard"],["admin-processes","Process Managemen
 const titles={home:"IFC Dashboard",autoruns:"Automated Runs",controls:"Control Library",execute:"Execute Control",approver:"Approver Queue",manager:"Control Manager Dashboard",cxo:"CXO Executive Dashboard",history:"Audit Trail","admin-dash":"Admin · Dashboard","admin-processes":"Admin · Process Management","admin-roles":"Admin · Owner Roles","admin-rcm":"Admin · RCM Upload","admin-controls":"Admin · Controls"};
 function landing(){let r=document.getElementById("role").value;return r==="Admin"?"admin-dash":r==="CXO"?"cxo":"home"}
 function ownerName(){let v=document.getElementById("ownerRole");return v?v.value:""}
+function isAllView(){return ownerScoped()&&ownerName()==="All"}
+function blockAll(){if(isAllView()){toast("Select a role to run controls");return true}return false}
 function actor(){let r=document.getElementById("role").value;return r==="Control Owner"?"Control Owner · "+ownerName():r}
 (function(){let o=document.getElementById("ownerRole");fillOwnerSelect();try{let v=localStorage.getItem("aglius_owner_role");if(v&&[...o.options].some(x=>x.value===v))o.value=v}catch(e){}o.onchange=()=>{try{localStorage.setItem("aglius_owner_role",o.value)}catch(e){}renderAll();showPage(curPage()||landing())}})();
 function getRoles(){const D=["HR Head","Finance Controller","Procurement Head","IT Head","Credit Control Manager","Plant Head","Fixed Asset Accountant"];let v=null;try{v=JSON.parse(localStorage.getItem("aglius_roles"))}catch(e){}return Array.isArray(v)&&v.length?v:D.slice()}
 function setRoles(r){localStorage.setItem("aglius_roles",JSON.stringify(r));pushState()}
-function fillOwnerSelect(){let o=document.getElementById("ownerRole");if(!o)return;let cur=o.value;try{cur=cur||localStorage.getItem("aglius_owner_role")||""}catch(e){}let rs=getRoles();o.innerHTML=rs.map(r=>`<option>${esc(r)}</option>`).join("");o.value=rs.includes(cur)?cur:rs[0]}
+function fillOwnerSelect(){let o=document.getElementById("ownerRole");if(!o)return;let cur=o.value;try{cur=cur||localStorage.getItem("aglius_owner_role")||""}catch(e){}let rs=getRoles();o.innerHTML=`<option>All</option>`+rs.map(r=>`<option>${esc(r)}</option>`).join("");o.value=(cur==="All"||rs.includes(cur))?cur:rs[0]}
 function ownerScoped(){return document.getElementById("role").value==="Control Owner"}
 function getOwners(p){return Array.isArray(p.owners)?p.owners:(p.owner?[p.owner]:[])}
-function ownerProcs(){let o=ownerName();return getProcObjs().filter(p=>getOwners(p).includes(o)).map(p=>p.name)}
+function ownerProcs(){let o=ownerName();if(o==="All")return getProcObjs().map(p=>p.name);return getProcObjs().filter(p=>getOwners(p).includes(o)).map(p=>p.name)}
 function vis(){if(!ownerScoped())return controls;let ps=ownerProcs();return controls.filter(c=>ps.includes(c.process))}
 function visProcs(){return ownerScoped()?ownerProcs():getProcs()}
 function evis(){if(!ownerScoped())return events;let ids=new Set(vis().map(c=>c.id));return events.filter(e=>ids.has(e.id))}
@@ -224,7 +226,7 @@ function renderRoleNav(){
  const ICONS={home:'<path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/>',controls:'<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/>',autoruns:'<path d="M21 12a9 9 0 11-3-6.7"/><path d="M21 4v5h-5"/><path d="M12 8v4l3 2"/>',history:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',approver:'<circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/>',manager:'<path d="M5 20V10M12 20V4M19 20v-7"/>',cxo:'<path d="M12 3v9h9"/><path d="M20.5 15A9 9 0 1111 3.5"/>',"admin-dash":'<path d="M5 20V10M12 20V4M19 20v-7"/>',"admin-roles":'<circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6"/><path d="M17 5v6M14 8h6"/>',"admin-processes":'<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>',"admin-rcm":'<path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 20h16"/>',"admin-controls":'<path d="M4 6h16M4 12h16M4 18h10"/>'};
  html=html.replace(/<div class="nav ?(active)?" data-route="([^"]+)">/g,(m,a,r)=>m+IC(ICONS[r]||ICONS.home));
  document.getElementById("roleNav").innerHTML=html;
- let ow=document.getElementById("ownerRole");ow.style.display=r==="Control Owner"?"":"none";document.getElementById("roleAvatar").textContent=(r==="Control Owner"?ow.value:r).split(" ").map(w=>w[0]).join("").slice(0,2).toUpperCase();
+ let ow=document.getElementById("ownerRole");ow.style.display=r==="Control Owner"?"":"none";let nt=document.getElementById("ownerAllNote");if(!nt){nt=document.createElement("span");nt.id="ownerAllNote";nt.style.cssText="font-size:12px;color:#8a5a00;background:#fff4d6;border:1px solid #f0d58a;border-radius:6px;padding:3px 8px;margin-left:8px";nt.textContent="All roles · view only";ow.insertAdjacentElement("afterend",nt)}nt.style.display=(r==="Control Owner"&&ow.value==="All")?"":"none";document.getElementById("roleAvatar").textContent=(r==="Control Owner"?ow.value:r).split(" ").map(w=>w[0]).join("").slice(0,2).toUpperCase();
  document.querySelectorAll("#roleNav .nav").forEach(n=>n.onclick=()=>go(n.dataset.route));
  document.getElementById("procNav").style.display=inAdmin()?"none":"";
 }
@@ -408,7 +410,7 @@ function openAutoErrors(i){let c=controls[i];if(!c)return;let a=c.autoRun||{},ai
  `<h4 style="margin:16px 0 6px">Run problems and notices</h4>`+(h.length?`<div style="overflow-x:auto"><table class="table"><tr><th>When</th><th>Result</th><th>What happened</th></tr>${h.map(x=>`<tr><td style="white-space:nowrap">${esc(x.at)}</td><td>${arPill(x.result)}</td><td style="white-space:normal">${esc(x.message)}</td></tr>`).join("")}</table></div>`:'<div class="empty">No run errors recorded for this control.</div>')+
  (c.lastRun?`<div style="margin-top:14px"><button class="sbtn pri" onclick="openFlow(${i},true)">Open full result</button></div>`:"");
  document.getElementById("procBg").classList.add("show")}
-async function runAutoNow(force){try{let r=await fetch("/api/auto/run"+(force?"?force=1":"?now=1"));let j=await r.json();if(!r.ok)throw new Error(j.error||"failed");toast(j.running?"An automated run is already in progress":"Testing every Sample file of every control...")}catch(e){return toast("Could not start the automated run: "+e.message,true)}
+async function runAutoNow(force){if(blockAll())return;try{let r=await fetch("/api/auto/run"+(force?"?force=1":"?now=1"));let j=await r.json();if(!r.ok)throw new Error(j.error||"failed");toast(j.running?"An automated run is already in progress":"Testing every Sample file of every control...")}catch(e){return toast("Could not start the automated run: "+e.message,true)}
  let n=0,t=setInterval(async()=>{n++;let running=await autoTick();if(!running||n>100){clearInterval(t);await pollSync();if(location.hash==="#/autoruns")renderAutoRuns();try{let st=await (await fetch("/api/auto/status")).json(),l=st.last||{},sm=l.summary||{};toast(l.error?"Run stopped: "+l.error:(sm.tested?sm.tested+" file(s) tested: "+sm.passed+" passed, "+sm.failed+" failed":"No files were found to test. Check that each process folder has Sample and Evidence files."),!!l.error)}catch(e){}}},3000);setTimeout(autoTick,800)}
 async function autoTick(){return location.hash==="#/autoruns"?await renderAutoRuns():await loadAuto()}
 let arProc="";
@@ -416,11 +418,11 @@ function arMode(j){return j&&j.mode==="manual"?"manual":"auto"}
 function askBox(title,msg,ok,fn){let d=document.getElementById("askBg");if(!d){d=document.createElement("div");d.id="askBg";d.className="modal-bg";d.innerHTML='<div class="modal" style="width:min(460px,94vw)"><div class="modal-h"><h3 id="askT"></h3><button class="icon" onclick="askClose()">✕</button></div><div class="modal-b" id="askM" style="white-space:pre-line;line-height:1.55;font-size:14px"></div><div class="modal-f"><button class="btn secondary" onclick="askClose()">Cancel</button><button class="btn danger" id="askOk"></button></div></div>';document.body.appendChild(d)}
  document.getElementById("askT").textContent=title;document.getElementById("askM").textContent=msg;let b=document.getElementById("askOk");b.textContent=ok;b.onclick=()=>{askClose();fn()};d.classList.add("show")}
 function askClose(){let d=document.getElementById("askBg");if(d)d.classList.remove("show")}
-function runAutoConfirm(){askBox("Run Auto-Test Now","Do you want to run all the Sample files and processes again from scratch? Earlier results will be replaced.","Yes, run again",()=>runAutoNow(true))}
+function runAutoConfirm(){if(blockAll())return;askBox("Run Auto-Test Now","Do you want to run all the Sample files and processes again from scratch? Earlier results will be replaced.","Yes, run again",()=>runAutoNow(true))}
 function arCtlHtml(j){let a=arMode(j)==="auto";
  return `<div class="ar-tgl" role="group" aria-label="Run mode"><span class="${a?"":"on"}" onclick="setMode('manual')">Manual</span><label class="ar-trk" title="Switch between Manual and Automatic"><input type="checkbox" ${a?"checked":""} onchange="setMode(this.checked?'auto':'manual')"><i></i></label><span class="${a?"on":""}" onclick="setMode('auto')">Automatic</span></div><button class="sbtn pri"${a?"":" disabled title=\"Switch to Automatic to use this\""} onclick="runAutoConfirm()">▶ Run Auto-Test Now</button>`}
 function arNote(j){return arMode(j)==="auto"?'<div class="ar-hint"><b>Automatic mode.</b> Files in each process folder of the IFC folder are tested against the control\'s testing prompt, and results appear here. <b>Run Auto-Test Now</b> re-tests every file.</div>':'<div class="ar-hint"><b>Manual mode.</b> Nothing runs by itself. Use <b>Generate Flow</b> in the Control Library to upload files and run a control.</div>'}
-async function setMode(m){try{let r=await fetch("/api/auto/mode?m="+m,{method:"POST"});let j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||"failed");toast(m==="auto"?"Automatic mode ON: new files are tested automatically":"Manual mode ON: automation is off")}catch(e){toast("Could not change the mode: "+e.message,true)}autoTick()}
+async function setMode(m){if(blockAll())return;try{let r=await fetch("/api/auto/mode?m="+m,{method:"POST"});let j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||"failed");toast(m==="auto"?"Automatic mode ON: new files are tested automatically":"Manual mode ON: automation is off")}catch(e){toast("Could not change the mode: "+e.message,true)}autoTick()}
 function arRunsHtml(){
  let ps=[...new Set(vis().filter(c=>c.testingPrompt&&c.process).map(c=>c.process))].sort(),rows=[];
  vis().forEach(c=>{if(!c.process||(arProc&&c.process!==arProc))return;(c.autoHistory||[]).forEach(h=>{if(h.result==="skipped")return;rows.push({c,h,t:arTs(h.at)})})});
@@ -449,7 +451,7 @@ function openAutoDetail(i){let c=controls[i];if(!c)return;let a=c.autoRun||{},h=
  <h4 style="margin:14px 0 6px">Run history (latest first)</h4>${h.length?`<div style="overflow-x:auto"><table class="table"><tr><th>When</th><th>Result</th><th>What happened</th><th>Files</th><th>Routed to</th></tr>${h.map(x=>`<tr><td style="white-space:nowrap">${esc(x.at)}</td><td>${arPill(x.result)}</td><td style="white-space:normal">${esc(x.message)}</td><td class="muted" style="font-size:12px">${(x.files||[]).map(f=>"📎 "+esc(f)).join("<br>")||"—"}</td><td>${esc(x.routed||"—")}</td></tr>`).join("")}</table></div>`:'<div class="empty">No history yet.</div>'}
  ${approvalLogHtml(c)}`;
  document.getElementById("procBg").classList.add("show")}
-async function resetDashboard(){
+async function resetDashboard(){if(blockAll())return;
  if(!window._rok)return askBox("Reset Data","Are you sure you want to reset the Dashboard Data?\n\nAll run results, approver feedback, run history and activity will be cleared. Your Control Library (controls and testing prompts) will not be changed.","Reset",()=>{window._rok=1;Promise.resolve(resetDashboard()).finally(()=>{window._rok=0})});
  controls.forEach(c=>{["lastRun","approval","approvalLog","autoRun","autoHistory"].forEach(k=>{delete c[k]});c.status="Pending";c.exceptions=0});
  events=[];
@@ -654,7 +656,7 @@ const apvState={q:"",st:"",page:1};
 function apvPill(st){let cls=(st==="Approved"||st==="Auto-Approved")?"pass":st==="Rejected"?"fail":(st==="Pending Approval"||st==="Resubmitted")?"pending":st==="Sent Back"||st==="Query Raised"?"warn":"info";return `<span class="pill ${cls}">${esc(st||"—")}</span>`}
 function runSummary(c){let r=c.lastRun;if(!r)return "—";if(r.mode==="llm")return (r.ai&&r.ai.overall_result)||"AI result";return r.exceptions?`${r.exceptions} exception(s)`:"No exceptions"}
 const RESPONDABLE=["Sent Back","Query Raised","Rejected","Resubmitted"];
-function canRespond(c){return !!(c.approval&&RESPONDABLE.includes(c.approval.status))}
+function canRespond(c){if(isAllView())return false;return !!(c.approval&&RESPONDABLE.includes(c.approval.status))}
 function filesHtml(fl){return fl&&fl.length?`<div style="margin-top:6px">${fl.map(f=>f.data?`<a href="${f.data}" download="${esc(f.name)}" style="display:block;font-size:12px">📎 ${esc(f.name)}</a>`:`<span style="display:block;font-size:12px">📎 ${esc(f.name)}</span>`).join("")}</div>`:""}
 function fbCell(c){let a=c.approval;if(!c.lastRun)return '<td><span class="muted">Not run yet</span></td>';if(!a)return '<td><span class="muted">—</span></td>';
  let n=String(a.note||"");return `<td style="min-width:170px">${apvPill(a.status)}${n?`<div class="muted" style="margin-top:4px;font-size:12px;white-space:normal">${esc(n.length>80?n.slice(0,80)+"…":n)}</div>`:""}<div class="muted" style="font-size:11px;margin-top:2px">${esc(a.by||"")} · ${esc(a.at||"")}</div><button class="btn ${canRespond(c)?"primary":"secondary"}" style="padding:4px 9px;font-size:11px;margin-top:6px" onclick="openResp(${controls.indexOf(c)})">${canRespond(c)?"View comment & respond":"View comments"}</button></td>`}
@@ -668,7 +670,7 @@ function openResp(i){let c=controls[i];if(!c)return;respIdx=i;let can=canRespond
  (can?`<div class="panel" style="margin-top:12px"><h3>Your Response</h3><div class="fld"><label>Comment</label><textarea id="respNote" placeholder="Reply to the approver's comment / query, or explain what you have done"></textarea></div><div class="fld"><label>Upload documents (optional, multiple — max 700 KB each, 2 MB total)</label><input type="file" id="respFiles" multiple></div><div class="muted">Both the comment and the documents are optional: you can submit with a comment only, documents only, both, or neither. The control goes back to the Approver's queue as "Resubmitted". If the test needs to be re-run, use Generate Flow first.</div></div>`:`<div class="infoBox" style="margin-top:12px">No action needed from you right now.</div>`)+approvalLogHtml(c);
  document.getElementById("respBg").classList.add("show")}
 function readAsDataUrl(f){return new Promise((res,rej)=>{let r=new FileReader();r.onload=()=>res(r.result);r.onerror=()=>rej(new Error("Could not read "+f.name));r.readAsDataURL(f)})}
-async function submitResp(){
+async function submitResp(){if(blockAll())return;
  let c=controls[respIdx];if(!c||!canRespond(c))return;
  let note=document.getElementById("respNote").value.trim(),fl=[...document.getElementById("respFiles").files];
  let tot=0;for(const f of fl){if(f.size>700*1024)return toast(f.name+" is too large (max 700 KB per file). Please upload a smaller file.",true);tot+=f.size}
@@ -714,7 +716,7 @@ function apvAction(i,act,sel){
 }
 let flowIdx=-1;
 function closeFlow(){document.getElementById("flowBg").classList.remove("show");flowIdx=-1}
-function openFlow(i,viewOnly){
+function openFlow(i,viewOnly){if(!viewOnly&&blockAll())return;
  let c=controls[i];if(!c)return;flowIdx=i;
  let has=!!c.testingPrompt;
  document.getElementById("flowTitle").textContent="Generate Flow · "+c.id;
@@ -789,7 +791,7 @@ function flowResultHtml(r){
 }
 function exportFlow(){let c=controls[flowIdx];if(!c||!c.lastRun)return;let q=v=>'"'+String(v).replace(/"/g,'""')+'"';if(c.lastRun.mode==="llm"){let j=c.lastRun.ai||{},cols=j.columns||[];if(!cols.length&&j.records&&j.records[0])cols=Object.keys(j.records[0]);if(!cols.length){cols=["Overall Result","Summary"];j={records:[{"Overall Result":j.overall_result||"","Summary":j.summary||""}]}}let rows=[cols.map(q).join(","),...(j.records||[]).map(r=>cols.map(x=>q(r[x]==null?"":r[x])).join(","))];let a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\uFEFF"+rows.join("\n")],{type:"text/csv;charset=utf-8;"}));a.download=c.id+"_ai_flow_result.csv";a.click();URL.revokeObjectURL(a.href);return}let rows=["Row,Key,Result,Evidence files,Details",...c.lastRun.rows.map(x=>[x.row,q(x.key),x.status,q(x.files.join("; ")),q(x.notes)].join(","))];let a=document.createElement("a");a.href=URL.createObjectURL(new Blob([rows.join("\n")],{type:"text/csv"}));a.download=c.id+"_flow_result.csv";a.click();URL.revokeObjectURL(a.href)}
 function flowError(msg){let b=document.getElementById("flowErr");if(!b)return;if(!msg){b.style.display="none";b.textContent="";return}b.textContent="⚠ "+msg;b.style.display="block";b.scrollIntoView({block:"nearest"})}
-async function runFlow(){
+async function runFlow(){if(blockAll())return;
  let c=controls[flowIdx];if(!c)return;
  if(!c.testingPrompt)return toast("No testing prompt configured for this control");
  let sf=[...document.getElementById("flowSample").files],ef=[...document.getElementById("flowEvidence").files];
