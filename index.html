@@ -126,6 +126,7 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:var(--ink)!import
 .sbBtn:hover:not(:disabled){border-color:#b08a4a;color:#fff}
 .sbBtn:disabled{opacity:.35;cursor:default}
 .msBar{display:none!important}
+#entSel option{color:#111}
 #rcmFile{font-size:12px;color:#6b7280}
 #rcmFile::file-selector-button{background:transparent;border:1px solid #c9c5b8;color:#4a5568;border-radius:3px;padding:4px 10px;font-size:12px;margin-right:10px;cursor:pointer;transition:.15s}
 #rcmFile::file-selector-button:hover{border-color:#16294a;color:#16294a}
@@ -135,6 +136,7 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:var(--ink)!import
 <div class="shell">
 <aside class="sidebar">
 <div class="brand"><span class="logo"><svg viewBox="0 0 24 24"><path d="M4 20V4h16"/><path d="M4 20h16V8"/><path d="M9 15V9h6"/></svg></span><span><i>IFC</i></span></div>
+<div id="entBox" style="display:none;margin:16px 4px 2px"><div style="font-size:9.5px;font-weight:700;letter-spacing:.2em;color:#8791a3;margin:0 0 6px 4px">ENTITY</div><select id="entSel" title="Entity (company name), taken from the RCM" style="width:100%;box-sizing:border-box;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.22);color:#fff;border-radius:3px;padding:8px 10px;font-size:13px"></select></div>
 <div id="roleNav"></div>
 <div id="procNav"><div class="nav-section">Processes</div><div id="procList"></div></div>
 <div id="sbFoot"><div id="odChip"></div><div class="sbRow"><button class="sbBtn" id="sbBack" title="Undo the last change" disabled>&larr; Back</button><button class="sbBtn" id="sbReset" title="Reset this page only">Reset</button></div><button class="sbBtn" id="sbResetAll" title="Erase the entire data" style="width:100%;margin-top:8px;color:#e9a3ab;border-color:rgba(233,163,171,.4)">Reset All</button></div>
@@ -206,8 +208,8 @@ window.addEventListener("error",ev=>{if(ev&&ev.message&&!/ResizeObserver/i.test(
 window.addEventListener("unhandledrejection",ev=>{let r=ev&&ev.reason;toast("Error: "+((r&&r.message)||r||"Something went wrong"),true)});
 function status(s){let cls=s==="Passed"?"pass":s==="Pending Approval"?"pending":s==="Failed"?"fail":"info";return `<span class="pill ${cls}">${s}</span>`}
 function kpi(label,val,cls=""){return `<div class="card"><div class="label">${label}</div><div class="value ${cls}">${val}</div></div>`}
-const adminNav=[["admin-dash","Dashboard"],["admin-processes","Process Management"],["admin-roles","Owner Roles"],["admin-rcm","RCM Upload"],["admin-controls","Controls"]];
-const titles={home:"IFC Dashboard",autoruns:"Automated Runs",controls:"Control Library",execute:"Execute Control",approver:"Approver Queue",manager:"Control Manager Dashboard",cxo:"CXO Executive Dashboard",history:"Audit Trail","admin-dash":"Admin · Dashboard","admin-processes":"Admin · Process Management","admin-roles":"Admin · Owner Roles","admin-rcm":"Admin · RCM Upload","admin-controls":"Admin · Controls"};
+const adminNav=[["admin-dash","Dashboard"],["admin-processes","Process Management"],["admin-roles","Owner Roles"],["admin-rcm","RCM Upload"],["admin-controls","Control Library"]];
+const titles={home:"IFC Dashboard",autoruns:"Automated Runs",controls:"Control Library",execute:"Execute Control",approver:"Approver Queue",manager:"Control Manager Dashboard",cxo:"CXO Executive Dashboard",history:"Audit Trail","admin-dash":"Admin · Dashboard","admin-processes":"Admin · Process Management","admin-roles":"Admin · Owner Roles","admin-rcm":"Admin · RCM Upload","admin-controls":"Admin · Control Library"};
 function landing(){let r=document.getElementById("role").value;return r==="Admin"?"admin-dash":r==="CXO"?"cxo":"home"}
 function migrateRoles(){try{if(localStorage.getItem("aglius_roles_v2"))return;
 const MAP={"HR Head":"HR Controller","Finance Controller":"Finance Controller","Procurement Head":"Procurement Controller","IT Head":"IT Controller","Credit Control Manager":"Finance Controller","Plant Head":"Supply Chain / Operations Controller","Fixed Asset Accountant":"Finance Controller"};
@@ -229,7 +231,8 @@ function fillOwnerSelect(){let o=document.getElementById("ownerRole");if(!o)retu
 function ownerScoped(){return document.getElementById("role").value==="Control Owner"}
 function getOwners(p){return Array.isArray(p.owners)?p.owners:(p.owner?[p.owner]:[])}
 function ownerProcs(){let o=ownerName();if(o==="All")return getProcObjs().map(p=>p.name);return getProcObjs().filter(p=>getOwners(p).includes(o)).map(p=>p.name)}
-function vis(){if(!ownerScoped())return controls;let ps=ownerProcs();return controls.filter(c=>ps.includes(c.process))}
+function entScope(l){try{if(document.getElementById("role").value!=="Admin")return l;let e=localStorage.getItem("ifc_admin_entity")||"";return e?l.filter(c=>c.entity===e):l}catch(x){return l}}
+function vis(){let b=entScope(controls);if(!ownerScoped())return b;let ps=ownerProcs();return b.filter(c=>ps.includes(c.process))}
 function visProcs(){return ownerScoped()?ownerProcs():getProcs()}
 function evis(){if(!ownerScoped())return events;let ids=new Set(vis().map(c=>c.id));return events.filter(e=>ids.has(e.id))}
 function inAdmin(){return document.getElementById("role").value==="Admin"}
@@ -553,7 +556,7 @@ function renderCxo(){
 let adF="all";
 function adSet(v){adF=v;renderAdminDash()}
 function adSetI(i){let p=getProcs()[i];if(p)adSet(adF===p?"all":p)}
-function adL(){return adF==="all"?controls:controls.filter(c=>c.process===adF)}
+function adL(){let b=entScope(controls);return adF==="all"?b:b.filter(c=>c.process===adF)}
 function adOpen(k){let L=adL(),T={all:["All Controls",L],np:["Controls Missing a Testing Prompt",L.filter(c=>!c.testingPrompt)],wp:["Controls with a Testing Prompt",L.filter(c=>c.testingPrompt)],ex:["Executed Controls",L.filter(c=>c.lastRun)],Passed:["Passed Controls",L.filter(c=>cState(c)==="Passed")],Failed:["Failed Controls",L.filter(c=>cState(c)==="Failed")],ns:["Not Started Controls",L.filter(c=>cState(c)==="Not Started")]},d=T[k];if(d)openList(d[0]+(adF==="all"?"":" · "+adF),d[1])}
 function adDist(L,re,title){let k=null;for(let c of L){k=Object.keys(rawOf(c)).find(x=>re.test(x));if(k)break}if(!k)return"";let m={};L.forEach(c=>{let v=String(rawOf(c)[k]==null?"":rawOf(c)[k]).trim()||"Not specified";m[v]=(m[v]||0)+1});let e=Object.entries(m).sort((a,b)=>b[1]-a[1]).slice(0,7),mx=Math.max(1,...e.map(x=>x[1]));
  return `<div class="panel"><h3>${esc(title||k)}</h3>${e.map(x=>`<div style="display:grid;grid-template-columns:120px 1fr 30px;gap:10px;align-items:center;margin:9px 0;font-size:12px"><div style="text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(x[0])}">${esc(x[0])}</div><div style="background:#e9e5d9;height:18px"><div class="bar-fill" style="width:${x[1]/mx*100}%;min-width:4px;height:100%;background:#16294a!important"></div></div><b>${x[1]}</b></div>`).join("")}</div>`}
@@ -621,13 +624,16 @@ function handleRcmRows(fileName,rows){
    iFreq=col(["frequency","controlfrequency"],-1),
    iCst=col(["status","controlstatus"],-1),
    iWf=col(["workflows","workflow","workflowcount"],-1),
-   iProc=col(["process","processname","businessprocess","linkedprocess","processarea"],-1);
+   iProc=col(["process","processname","businessprocess","linkedprocess","processarea"],-1),
+   iEnt=col(["entity","entityname","company","companyname","legalentity","businessentity","organisation","organization"],-1);
   let g=(r,i)=>i<0?"":String(r[i]==null?"":r[i]).trim();
-  let list=rows.map(r=>({procVal:g(r,iProc),id:g(r,iId),risk:g(r,iRisk),desc:g(r,iDesc),evidence:g(r,iEv),type:g(r,iType),owner:g(r,iOwner),system:g(r,iSys),cls:g(r,iCls),freq:g(r,iFreq),cstatus:g(r,iCst),wf:g(r,iWf),raw:Object.fromEntries(H.map((n,i)=>[n||"Column "+(i+1),String(r[i]==null?"":r[i]).trim()]))}));
+  let list=rows.map(r=>({procVal:g(r,iProc),entity:g(r,iEnt),id:g(r,iId),risk:g(r,iRisk),desc:g(r,iDesc),evidence:g(r,iEv),type:g(r,iType),owner:g(r,iOwner),system:g(r,iSys),cls:g(r,iCls),freq:g(r,iFreq),cstatus:g(r,iCst),wf:g(r,iWf),raw:Object.fromEntries(H.map((n,i)=>[n||"Column "+(i+1),String(r[i]==null?"":r[i]).trim()]))}));
   if(!list.length){rcmPending=null;renderAdminRcm();return toast("File has no data rows")}
   if(iProc<0){rcmReport=null;renderAdminRcm();return toast("Could not import: the RCM has no 'Process' column. Add a column named Process and upload again.",true)}
-  try{localStorage.setItem("aglius_rcm_cols",JSON.stringify(H))}catch(e){}
-  autoImportRcm(fileName,list)};
+  let finish=()=>{try{localStorage.setItem("aglius_rcm_cols",JSON.stringify(H))}catch(e){}autoImportRcm(fileName,list)};
+  let _ps=getProcs(),_m=list.filter(x=>matchProcess(x.procVal,_ps)).length;
+  if(controls.length&&_m>0)return askBox("Override the Control Library?","The Control Library already has "+controls.length+" control(s). Uploading this RCM replaces them with the "+_m+" control(s) from the new RCM, and everything is mapped to the new RCM.\n\nOld run results for the replaced controls are cleared. You can undo this with Back.","Override",async()=>{controls=[];try{await fetch("/api/auto/clearlog",{method:"POST"})}catch(e){}finish()});
+  finish()};
  if(prev&&prev.length){let pn=prev.map(normCol),cn=H.map(normCol),miss=prev.filter((x,i)=>!cn.includes(pn[i])),added=H.filter((x,i)=>!pn.includes(cn[i]));
   if(miss.length||added.length)return askBox("RCM structure is different","This RCM does not have the same columns as the previous RCM.\n\n"+(miss.length?"Missing columns: "+miss.join(", ")+"\n":"")+(added.length?"New columns: "+added.join(", ")+"\n":"")+"\nDo you still want to upload it?","Upload anyway",go)}
  go()}
@@ -956,5 +962,16 @@ odChip();setInterval(odChip,60000);
    window._rok=1;Promise.resolve(resetAll()).finally(function(){window._rok=0;stack.length=0;last=snap();upd()})})};
  upd();
 })();
+</script>
+<script>
+/* ===== Entity (company) dropdown for Admin: entities come from the RCM only ===== */
+function entRender(){var b=document.getElementById("entBox"),s=document.getElementById("entSel");if(!b||!s)return;
+ var admin=document.getElementById("role").value==="Admin";b.style.display=admin?"block":"none";if(!admin)return;
+ var ents=[],cur=localStorage.getItem("ifc_admin_entity")||"";controls.forEach(function(c){if(c.entity&&ents.indexOf(c.entity)<0)ents.push(c.entity)});ents.sort();
+ if(cur&&ents.indexOf(cur)<0){cur="";localStorage.removeItem("ifc_admin_entity")}
+ s.innerHTML=ents.length?'<option value="">All entities</option>'+ents.map(function(e){return '<option value="'+esc(e)+'"'+(e===cur?" selected":"")+'>'+esc(e)+'</option>'}).join(""):'<option value="">No Entity column in RCM yet</option>';
+ s.disabled=!ents.length}
+(function(){var ra=window.renderAll;window.renderAll=function(){var r=ra.apply(this,arguments);try{entRender()}catch(e){}return r};
+ document.getElementById("entSel").onchange=function(){localStorage.setItem("ifc_admin_entity",this.value);renderAll()};entRender()})();
 </script>
 </body></html>
