@@ -126,6 +126,7 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:var(--ink)!import
 .sbBtn:hover:not(:disabled){border-color:#b08a4a;color:#fff}
 .sbBtn:disabled{opacity:.35;cursor:default}
 .msBar{display:none!important}
+.sbtn.quiet{font-weight:500;color:#4a5568;background:transparent;border-color:#d6d1c2}.sbtn.quiet:hover{color:#16294a;border-color:#16294a;background:#fff}.sbtn.quiet:disabled{opacity:.5;cursor:default}
 #entSel option{color:#111}
 #rcmFile{font-size:12px;color:#6b7280}
 #rcmFile::file-selector-button{background:transparent;border:1px solid #c9c5b8;color:#4a5568;border-radius:3px;padding:4px 10px;font-size:12px;margin-right:10px;cursor:pointer;transition:.15s}
@@ -136,7 +137,7 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:var(--ink)!import
 <div class="shell">
 <aside class="sidebar">
 <div class="brand"><span class="logo"><svg viewBox="0 0 24 24"><path d="M4 20V4h16"/><path d="M4 20h16V8"/><path d="M9 15V9h6"/></svg></span><span><i>IFC</i></span></div>
-<div id="entBox" style="display:none;margin:16px 4px 2px"><div style="font-size:9.5px;font-weight:700;letter-spacing:.2em;color:#8791a3;margin:0 0 6px 4px">ENTITY</div><select id="entSel" title="Entity (company name), taken from the RCM" style="width:100%;box-sizing:border-box;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.22);color:#fff;border-radius:3px;padding:8px 10px;font-size:13px"></select></div>
+<div id="entBox" style="display:none;margin:16px 4px 2px"><div style="font-size:9.5px;font-weight:700;letter-spacing:.2em;color:#8791a3;margin:0 0 6px 4px">ENTITY</div><select id="entSel" title="Entity (company name), taken from the RCM" style="width:100%;box-sizing:border-box;background:#e9e6dc;border:1px solid #d6d1c2;color:#3a4556;border-radius:3px;padding:6px 8px;font-size:12px"></select></div>
 <div id="roleNav"></div>
 <div id="procNav"><div class="nav-section">Processes</div><div id="procList"></div></div>
 <div id="sbFoot"><div id="odChip"></div><div class="sbRow"><button class="sbBtn" id="sbBack" title="Undo the last change" disabled>&larr; Back</button><button class="sbBtn" id="sbReset" title="Reset this page only">Reset</button></div><button class="sbBtn" id="sbResetAll" title="Erase the entire data" style="width:100%;margin-top:8px;color:#e9a3ab;border-color:rgba(233,163,171,.4)">Reset All</button></div>
@@ -231,7 +232,7 @@ function fillOwnerSelect(){let o=document.getElementById("ownerRole");if(!o)retu
 function ownerScoped(){return document.getElementById("role").value==="Control Owner"}
 function getOwners(p){return Array.isArray(p.owners)?p.owners:(p.owner?[p.owner]:[])}
 function ownerProcs(){let o=ownerName();if(o==="All")return getProcObjs().map(p=>p.name);return getProcObjs().filter(p=>getOwners(p).includes(o)).map(p=>p.name)}
-function entScope(l){try{if(document.getElementById("role").value!=="Admin")return l;let e=localStorage.getItem("ifc_admin_entity")||"";return e?l.filter(c=>c.entity===e):l}catch(x){return l}}
+function entScope(l){try{let e=localStorage.getItem("ifc_entity")||"";return e?l.filter(c=>c.entity===e):l}catch(x){return l}}
 function vis(){let b=entScope(controls);if(!ownerScoped())return b;let ps=ownerProcs();return b.filter(c=>ps.includes(c.process))}
 function visProcs(){return ownerScoped()?ownerProcs():getProcs()}
 function evis(){if(!ownerScoped())return events;let ids=new Set(vis().map(c=>c.id));return events.filter(e=>ids.has(e.id))}
@@ -423,7 +424,7 @@ async function loadAuto(){let sub=document.getElementById("autoSub"),body=docume
  body.innerHTML=(location.hash==="#/autoruns"?arNote(j):"")+arChips(C)+(C.el.length?`<div style="max-height:540px;overflow-y:auto">${arTable(C.el)}</div>`:`<div class="empty">${vis().length?vis().length+" control(s) exist but none has both a testing prompt and a process. Ask Admin to add a testing prompt under Controls, Manage.":"No vis() in the Control Library yet. Upload an RCM under Admin first."}</div>`);
  return !!(j&&j.running)}
 function arHint(m){m=String(m||"");
- if(/not connected|Connect OneDrive|refused the saved sign-in/i.test(m))return "OneDrive is not connected (or the sign-in expired). Click Connect OneDrive in the bar above, sign in, then run again.";
+ if(/not connected|Connect OneDrive|refused the saved sign-in/i.test(m))return "OneDrive is not connected (or the sign-in expired). Click Connect OneDrive at the bottom-left of the menu, sign in, then run again.";
  if(/Microsoft app is not set up/i.test(m))return "Ask Admin to add MS_CLIENT_ID and MS_CLIENT_SECRET in Render.";
  if(/Folder not found|No folder named/i.test(m))return "The process folder is missing in OneDrive. Create a folder with the same name as the process, with Sample and Evidence folders inside it.";
  if(/Sample|Evidence/i.test(m)&&/No /i.test(m))return "Add the files to the Sample and Evidence folders in OneDrive and run again.";
@@ -519,7 +520,7 @@ function exportResult(id){
  let blob=new Blob([rows.join("\n")],{type:"text/csv;charset=utf-8;"}); let a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=`${id}_reconciliation_result.csv`; a.click(); URL.revokeObjectURL(a.href); toast("Reconciliation result CSV exported");
 }
 function reconcile(id){let c=controls.find(x=>x.id===id);let fail=id==="INV-001"||id==="AP-001";c.exceptions=fail?(id==="INV-001"?1:2):0;c.status=fail?"Pending Approval":"Passed";addEvent(id,fail?"AI reconciliation identified exception(s) and routed control to Approver":"AI reconciliation completed — 0 exceptions; control passed");document.getElementById("recon").innerHTML=fail?`<div class="result bad"><h4>⚠ ${c.exceptions} exception(s) detected</h4><div class="exception">${id==="INV-001"?"<b>INV-003 — Quantity mismatch</b><br>System quantity: 150<br>Books quantity: 142<br>Variance: 8 units.":"<b>AP-001 — 3-way/4-way mismatch</b><br>Invoice quantity: 108 vs GRN quantity: 100.<br>Invoice amount: ₹54,00,000 vs PO amount: ₹50,00,000."}</div><p class="muted">The control is now available in the Control Approver queue.</p></div>`:`<div class="result ok"><h4>✓ Control Passed — 0 Exceptions</h4><p>Reconciliation completed successfully. No discrepancy was identified.</p><p class="muted">No Approver action is required. Manager and CXO views have been updated.</p></div>`;renderAll()}
-function renderManager(){let c=counts(), procs=getProcs();document.getElementById("manager").innerHTML=`<div class="cards">${kpi("Total Controls",c.total,"teal")}${kpi("Executed",c.executed)}${kpi("Passed",c.passed,"green")}${kpi("Open Exceptions",c.exc,"red")}</div><div class="grid2"><div class="panel"><h3>Process Performance</h3><table class="table"><tr><th>Process</th><th>Controls</th><th>Passed</th><th>Exceptions</th><th>Status</th></tr>${procs.map(p=>{let a=controls.filter(x=>x.process===p);return `<tr><td>${p}</td><td>${a.length}</td><td>${a.filter(x=>x.status==="Passed").length}</td><td>${a.reduce((s,x)=>s+x.exceptions,0)}</td><td>${a.length?(a.every(x=>x.status==="Passed")?status("Passed"):status("Review Required")):"—"}</td></tr>`}).join("")}</table></div><div class="panel"><h3>Management Attention</h3>${controls.filter(x=>x.status==="Pending Approval").map(x=>`<div class="file"><b>${x.id}</b><br><span class="muted">${x.process} · ${x.exceptions} exception(s)</span></div>`).join("")||'<div class="empty">No open items requiring attention.</div>'}</div></div>`}
+function renderManager(){let c=counts(), procs=getProcs();document.getElementById("manager").innerHTML=`<div class="cards">${kpi("Total Controls",c.total,"teal")}${kpi("Executed",c.executed)}${kpi("Passed",c.passed,"green")}${kpi("Open Exceptions",c.exc,"red")}</div><div class="grid2"><div class="panel"><h3>Process Performance</h3><table class="table"><tr><th>Process</th><th>Controls</th><th>Passed</th><th>Exceptions</th><th>Status</th></tr>${procs.map(p=>{let a=entScope(controls).filter(x=>x.process===p);return `<tr><td>${p}</td><td>${a.length}</td><td>${a.filter(x=>x.status==="Passed").length}</td><td>${a.reduce((s,x)=>s+x.exceptions,0)}</td><td>${a.length?(a.every(x=>x.status==="Passed")?status("Passed"):status("Review Required")):"—"}</td></tr>`}).join("")}</table></div><div class="panel"><h3>Management Attention</h3>${entScope(controls).filter(x=>x.status==="Pending Approval").map(x=>`<div class="file"><b>${x.id}</b><br><span class="muted">${x.process} · ${x.exceptions} exception(s)</span></div>`).join("")||'<div class="empty">No open items requiring attention.</div>'}</div></div>`}
 function pctOf(n,t){return t?Math.round(n/t*100):0}
 let cxoF="all";
 function cxoSet(v){cxoF=v;renderCxo()}
@@ -684,7 +685,7 @@ function renderAdminControls(){renderCtlView("admin")}
 function renderControls(){renderCtlView("owner")}
 function renderCtlView(k){
  let st=ctlState[k],procs=[...new Set(vis().map(c=>c.process).filter(Boolean))].sort();
- document.getElementById(ctlHost[k]).innerHTML=`<div class="panel"><div class="ctl-bar"><input id="${k}Q" placeholder="Search vis()..." value="${esc(st.q)}"><select id="${k}Proc"><option value="">All processes</option>${procs.map(v=>`<option ${v===st.proc?"selected":""}>${esc(v)}</option>`).join("")}</select><span class="cnt" id="${k}Cnt"></span>${k==="admin"?`<input type="file" id="promptFile" accept=".xlsx,.xls,.csv" style="display:none" onchange="uploadPrompts(this)"><button class="btn secondary" onclick="document.getElementById('promptFile').click()" title="Excel with Control ID, Risk, Control Description and Prompt">Upload Prompts</button><button class="btn secondary" onclick="openPrompts()" title="All testing prompts, ready to copy">Saved Prompts</button><button class="btn secondary" onclick="go('admin-rcm')">+ Upload RCM</button>`:""}</div><div id="${k}Body" style="overflow-x:auto"></div></div>`;
+ document.getElementById(ctlHost[k]).innerHTML=`<div class="panel"><div class="ctl-bar"><input id="${k}Q" placeholder="Search vis()..." value="${esc(st.q)}"><select id="${k}Proc"><option value="">All processes</option>${procs.map(v=>`<option ${v===st.proc?"selected":""}>${esc(v)}</option>`).join("")}</select><span class="cnt" id="${k}Cnt"></span>${k==="admin"?`<input type="file" id="promptFile" accept=".xlsx,.xls,.csv" style="display:none" onchange="uploadPrompts(this)"><button class="sbtn quiet" onclick="document.getElementById('promptFile').click()" title="Choose a prompt file from your computer (Control ID, Entity, Process, Testing)">Upload Prompts</button><button class="sbtn quiet" id="autoPromptBtn" onclick="autoUploadPrompts()" title="Reads the newest file in OneDrive: IFC / Prompt Files">Auto Upload Prompt File</button><button class="sbtn quiet" onclick="openPrompts()" title="All testing prompts, ready to copy">Saved Prompts</button>`:""}</div><div id="${k}Body" style="overflow-x:auto"></div></div>`;
  document.getElementById(k+"Q").oninput=e=>{st.q=e.target.value;st.page=1;fillCtl(k)};
  document.getElementById(k+"Proc").onchange=e=>{st.proc=e.target.value;st.page=1;fillCtl(k)};
  fillCtl(k);
@@ -741,7 +742,7 @@ function renderApprover(){
 }
 function fillApv(){
  let q=apvState.q.toLowerCase(),cols=ctlCols();
- let list=controls.filter(c=>c.lastRun&&!(c.approval&&c.approval.status==="Auto-Approved")&&(!apvState.st||(c.approval&&c.approval.status)===apvState.st)&&(!q||(Object.values(rawOf(c)).join(" ")+" "+c.process).toLowerCase().includes(q)));
+ let list=entScope(controls).filter(c=>c.lastRun&&!(c.approval&&c.approval.status==="Auto-Approved")&&(!apvState.st||(c.approval&&c.approval.status)===apvState.st)&&(!q||(Object.values(rawOf(c)).join(" ")+" "+c.process).toLowerCase().includes(q)));
  let pages=Math.max(1,Math.ceil(list.length/CTL_PAGE));if(apvState.page>pages)apvState.page=pages;
  let rows=list.slice((apvState.page-1)*CTL_PAGE,apvState.page*CTL_PAGE);
  document.getElementById("apvCnt").textContent=list.length+" controls";
@@ -897,31 +898,41 @@ function openPrompts(newIds){newIds=Array.isArray(newIds)?newIds:[];syncPrompts(
  document.getElementById("procBody").innerHTML=(_pl.length?`<div class="toolbar" style="margin-bottom:10px"><span class="muted" style="flex:1;min-width:240px">Saved separately from the controls. Reset and Reset All do not remove them. A prompt is applied to its control by Control ID, now or whenever that control is uploaded.</span>${up}<button class="btn primary" onclick="copyAllPrompts()">Copy all</button></div><div style="overflow-x:auto"><table class="table"><tr><th>Control</th><th>Process</th><th>Risk / description</th><th>Testing prompt</th><th></th></tr>${_pl.map((x,i)=>`<tr${x.isNew?' style="background:#f7f4ea"':""}><td><b>${esc(x.id)}</b>${x.isNew?' <span class="tag active">New</span>':""}<div class="ar-sub">${x.inLib?"In Control Library":"Not in the library yet"}</div></td><td><span class="tag">${esc(x.process)||"—"}</span></td><td style="white-space:normal;min-width:180px;font-size:12px">${esc(x.risk)||"—"}${x.desc?`<div class="ar-sub">${esc(x.desc)}</div>`:""}</td><td style="white-space:pre-wrap;min-width:340px;line-height:1.45">${esc(x.prompt)}<div class="ar-sub">Saved ${esc(x.at)}</div></td><td><button class="btn secondary" style="padding:4px 10px;font-size:11px" onclick="copyPrompt(${i})">Copy</button></td></tr>`).join("")}</table></div>`:`<div class="empty">No prompts saved yet. Upload an Excel with Control ID and Prompt columns, or add a prompt under Controls, Manage.<br><br>${up}</div>`);
  document.getElementById("procBg").classList.add("show")}
 async function uploadPrompts(inp){let f=inp.files[0];inp.value="";if(!f)return;
- try{let rows=await readRcmRows(f);while(rows.length>1&&rows[0].filter(x=>String(x).trim()).length<2)rows.shift();
+ try{applyPromptRows(await readRcmRows(f))}catch(e){toast("Could not read the file: "+e.message,true)}}
+function applyPromptRows(rows){
+ try{while(rows.length>1&&rows[0].filter(x=>String(x).trim()).length<2)rows.shift();
   let h=(rows.shift()||[]).map(x=>String(x).trim().toLowerCase().replace(/[^a-z0-9]/g,""));
   const col=n=>{for(const k of n){let i=h.indexOf(k);if(i>=0)return i}return -1};
-  let iId=col(["controlid","id","controlno","controlnumber","controlref","controlcode"]),iP=col(["prompt","testingprompt","testprompt","controlprompt","prompts"]),iRisk=col(["risk","riskdescription"]),iDesc=col(["controldescription","description","controlactivity"]),iPr=col(["process","processname","businessprocess"]);
-  if(iId<0||iP<0)return toast("Could not read the file: it needs a Control ID column and a Prompt column.",true);
+  let iId=col(["controlid","id","controlno","controlnumber","controlref","controlcode"]),iP=col(["testing","testingprompt","testprompt","prompt","controlprompt","prompts","testingprompts"]),iRisk=col(["risk","riskdescription"]),iDesc=col(["controldescription","description","controlactivity"]),iPr=col(["process","processname","businessprocess"]),iEn=col(["entity","entityname","company","companyname","legalentity"]);
+  if(iId<0||iP<0)return toast("Could not read the file: it needs a Control ID column and a Testing (prompt) column.",true);
   const g=(r,i)=>i<0?"":String(r[i]==null?"":r[i]).trim(),lc=v=>String(v).trim().toLowerCase();
-  let p=getPrompts(),ps=getProcs(),upd=0,skip=0,newIds=[];
+  let p=getPrompts(),ps=getProcs(),upd=0,skip=0,mism=0,newIds=[];
   rows.forEach(r=>{let id=g(r,iId),pr=g(r,iP);if(!id||!pr){if(id||pr)skip++;return}
-   let c=controls.find(x=>lc(x.id)===lc(id)),key=c?c.id:id,pv=c?c.process:(matchProcess(g(r,iPr),ps)||g(r,iPr));
+   let c=controls.find(x=>lc(x.id)===lc(id)),en=g(r,iEn),pn=g(r,iPr);
+   if(c&&((en&&c.entity&&lc(en)!==lc(c.entity))||(pn&&c.process&&!matchProcess(pn,[c.process])))){mism++;return}
+   let key=c?c.id:id,pv=c?c.process:(matchProcess(pn,ps)||pn);
    if(c){c.testingPrompt=pr;upd++}else newIds.push(key);
-   p[key]={process:pv,prompt:pr,risk:g(r,iRisk),desc:g(r,iDesc),at:new Date().toLocaleString()}});
+   p[key]={process:pv,entity:en||(c&&c.entity)||"",prompt:pr,risk:g(r,iRisk),desc:g(r,iDesc),at:new Date().toLocaleString()}});
   localStorage.setItem("aglius_prompts",JSON.stringify(p));renderAll();pushState();
-  toast(upd+" control(s) updated"+(newIds.length?", "+newIds.length+" new control(s) saved (they apply once the control is in the library)":"")+(skip?", "+skip+" row(s) skipped (missing ID or prompt)":""));
+  toast(upd+" control(s) updated"+(newIds.length?", "+newIds.length+" new control(s) saved (they apply once the control is in the library)":"")+(mism?", "+mism+" row(s) skipped (entity or process does not match the control)":"")+(skip?", "+skip+" row(s) skipped (missing ID or prompt)":""));
   openPrompts(newIds)}catch(e){toast("Could not read the file: "+e.message,true)}}
+async function autoUploadPrompts(){let b=document.getElementById("autoPromptBtn");if(b){b.disabled=true;b.textContent="Reading..."}
+ try{let r=await fetch("/api/prompts/onedrive"),j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||(r.status===404?"The server does not have Auto Upload Prompt File yet. Upload the latest server.js to GitHub and redeploy on Render.":"Server error "+r.status));applyPromptRows(j.rows)}
+ catch(e){toast("Auto Upload Prompt File failed: "+e.message,true)}
+ finally{let b2=document.getElementById("autoPromptBtn");if(b2){b2.disabled=false;b2.textContent="Auto Upload Prompt File"}}}
 function renderAll(){syncPrompts();renderProcList();renderAdminProcesses();renderAdminRoles();renderAdminRcm();renderAdminControls();renderHome();renderControls();renderApprover();renderManager();renderCxo();renderAdminDash();renderHistory();save()}
 renderAll();
 syncRole();showPage(curPage()||landing());
 </script>
 <script>
 /* ===== Bottom-left controls: OneDrive status, Back (undo, many steps) and Reset (this page only) ===== */
+function odConnect(){try{localStorage.setItem("ifc_ret_role",document.getElementById("role").value)}catch(e){}location.href="/api/ms/login"}
+(function(){var r=null;try{r=localStorage.getItem("ifc_ret_role");localStorage.removeItem("ifc_ret_role")}catch(e){}if(!r)return;var s=document.getElementById("role");if(![].some.call(s.options,function(o){return o.value===r}))return;s.value=r;renderAll();go(landing())})();
 async function odChip(){var c=document.getElementById("odChip");if(!c||!/^https?:/.test(location.protocol))return;
  try{var j=await(await fetch("/api/auto/status")).json();
   c.innerHTML=!j.msConfigured?'<span style="color:#e08a82" title="Add MS_CLIENT_ID and MS_CLIENT_SECRET in Render">OneDrive: app not set up</span>'
    :j.msConnected?'<span style="color:#7fd1a8">&#9679; OneDrive connected</span>'
-   :'<button class="sbBtn" style="width:100%" onclick="location.href=\'/api/ms/login\'">Connect OneDrive</button>'}catch(e){}}
+   :'<button class="sbBtn" style="width:100%" onclick="odConnect()">Connect OneDrive</button>'}catch(e){}}
 odChip();setInterval(odChip,60000);
 (function(){
  var SKIP={aglius_llm_endpoint:1,aglius_owner_role:1,aglius_data_v:1,aglius_roles_v2:1},MAX=40,stack=[],dirty=false,tm=null;
@@ -966,12 +977,12 @@ odChip();setInterval(odChip,60000);
 <script>
 /* ===== Entity (company) dropdown for Admin: entities come from the RCM only ===== */
 function entRender(){var b=document.getElementById("entBox"),s=document.getElementById("entSel");if(!b||!s)return;
- var admin=document.getElementById("role").value==="Admin";b.style.display=admin?"block":"none";if(!admin)return;
- var ents=[],cur=localStorage.getItem("ifc_admin_entity")||"";controls.forEach(function(c){if(c.entity&&ents.indexOf(c.entity)<0)ents.push(c.entity)});ents.sort();
- if(cur&&ents.indexOf(cur)<0){cur="";localStorage.removeItem("ifc_admin_entity")}
+ b.style.display="block";
+ var ents=[],cur=localStorage.getItem("ifc_entity")||"";controls.forEach(function(c){if(c.entity&&ents.indexOf(c.entity)<0)ents.push(c.entity)});ents.sort();
+ if(cur&&ents.indexOf(cur)<0){cur="";localStorage.removeItem("ifc_entity")}
  s.innerHTML=ents.length?'<option value="">All entities</option>'+ents.map(function(e){return '<option value="'+esc(e)+'"'+(e===cur?" selected":"")+'>'+esc(e)+'</option>'}).join(""):'<option value="">No Entity column in RCM yet</option>';
  s.disabled=!ents.length}
 (function(){var ra=window.renderAll;window.renderAll=function(){var r=ra.apply(this,arguments);try{entRender()}catch(e){}return r};
- document.getElementById("entSel").onchange=function(){localStorage.setItem("ifc_admin_entity",this.value);renderAll()};entRender()})();
+ document.getElementById("entSel").onchange=function(){localStorage.setItem("ifc_entity",this.value);renderAll()};entRender()})();
 </script>
 </body></html>

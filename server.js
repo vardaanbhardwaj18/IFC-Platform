@@ -469,7 +469,7 @@ const server = http.createServer(async (req, res) => {
         odRoot = null;
         let where = "";
         try { await odList([]); where = "<p style='color:#2c7a58'>Found your IFC folder: <b>" + escH(odRoot) + "</b></p>"; } catch (e) { where = "<p style='color:#b2433b'>Connected, but: " + escH(e.message) + "</p>"; }
-        return sendHtml(res, 200, pageWrap(`<h3 style="color:#2c7a58">OneDrive connected</h3>${where}<p><a href="/#/autoruns" style="background:#0e1a2b;color:#fff;padding:9px 16px;text-decoration:none">Back to Automated Runs</a></p><hr><p style="font-size:12px;color:#6b7280"><b>Free-plan note:</b> Render erases files on restart, so you may need to click Connect again later. To make it permanent, add this value in Render, Environment, as <b>MS_REFRESH_TOKEN</b>. Keep it private:</p><textarea readonly style="width:100%;height:90px;font-size:11px" onclick="this.select()">${escH(msRefresh)}</textarea>`));
+        return sendHtml(res, 200, pageWrap(`<h3 style="color:#2c7a58">OneDrive connected</h3>${where}<p><a href="/" style="background:#0e1a2b;color:#fff;padding:9px 16px;text-decoration:none">Back to my dashboard</a></p>${where.indexOf("b2433b") < 0 ? "<p style=\"font-size:12px;color:#6b7280\">Taking you back to your dashboard in a few seconds. Copy the token below first if you need it.</p><script>setTimeout(function(){location.href=\"/\"},8000)</script>" : ""}<hr><p style="font-size:12px;color:#6b7280"><b>Free-plan note:</b> Render erases files on restart, so you may need to click Connect again later. To make it permanent, add this value in Render, Environment, as <b>MS_REFRESH_TOKEN</b>. Keep it private:</p><textarea readonly style="width:100%;height:90px;font-size:11px" onclick="this.select()">${escH(msRefresh)}</textarea>`));
       } catch (e) { return sendHtml(res, 400, pageWrap(`<h3>Could not connect</h3><p>${escH(e.message)}</p><p style="font-size:12px;color:#6b7280">Check that the redirect address in Azure is exactly <b>${escH(msRedirect(req))}</b> and that MS_CLIENT_SECRET is the secret <i>Value</i> (not the Secret ID).</p>`)); }
     }
 
@@ -486,6 +486,19 @@ const server = http.createServer(async (req, res) => {
         const files = (await odList([rf.name])).filter(x => x.file && /\.(xlsx|xlsm|xls|csv)$/i.test(x.name))
           .sort((a, b) => String(b.lastModifiedDateTime).localeCompare(String(a.lastModifiedDateTime)));
         if (!files.length) return send(res, 404, { error: "The RCM folder has no Excel or CSV file." });
+        const t = toTable(files[0].name, await odGet(files[0]));
+        return send(res, 200, { name: files[0].name, modified: files[0].lastModifiedDateTime, rows: [t.headers, ...t.rows] });
+      } catch (e) { return send(res, 500, { error: e.message }); }
+    }
+    // ---- Prompt file from OneDrive: newest Excel/CSV inside <IFC>/Prompt Files, returned as rows (header first) ----
+    if (u.pathname === "/api/prompts/onedrive") {
+      try {
+        const top = (await odList([])).filter(x => x.folder);
+        const pf = top.find(d => nm(d.name) === "promptfiles");
+        if (!pf) return send(res, 404, { error: "No folder named 'Prompt Files' inside your IFC folder in OneDrive (looked in " + odRoot + "). Create IFC/Prompt Files and put the prompt file in it." });
+        const files = (await odList([pf.name])).filter(x => x.file && /\.(xlsx|xlsm|xls|csv)$/i.test(x.name))
+          .sort((a, b) => String(b.lastModifiedDateTime).localeCompare(String(a.lastModifiedDateTime)));
+        if (!files.length) return send(res, 404, { error: "The Prompt Files folder has no Excel or CSV file." });
         const t = toTable(files[0].name, await odGet(files[0]));
         return send(res, 200, { name: files[0].name, modified: files[0].lastModifiedDateTime, rows: [t.headers, ...t.rows] });
       } catch (e) { return send(res, 500, { error: e.message }); }
