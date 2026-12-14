@@ -128,6 +128,10 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:var(--ink)!import
 .msBar{display:none!important}
 .sbtn.quiet{font-weight:500;color:#4a5568;background:transparent;border-color:#d6d1c2}.sbtn.quiet:hover{color:#16294a;border-color:#16294a;background:#fff}.sbtn.quiet:disabled{opacity:.5;cursor:default}
 #entSel option{color:#111}
+#entSel{width:100%;box-sizing:border-box;-webkit-appearance:none;appearance:none;background:#ece8dc url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'><path d='M1 1l4 4 4-4' fill='none' stroke='%236b7280' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/></svg>") no-repeat right 11px center;background-size:10px 6px;border:1px solid #d9d4c4;color:#2f3a4c;border-radius:4px;padding:7px 30px 7px 11px;font-size:12px;font-weight:500;letter-spacing:.01em;cursor:pointer;text-overflow:ellipsis;transition:border-color .15s,background-color .15s,box-shadow .15s}
+#entSel:hover:not(:disabled){border-color:#b08a4a;background-color:#f3f0e6}
+#entSel:focus{outline:0;border-color:#b08a4a!important;box-shadow:0 0 0 3px rgba(176,138,74,.22)!important}
+#entSel:disabled{opacity:.6;cursor:default}
 .lt{cursor:help;display:inline-block;max-width:190px;white-space:normal;line-height:1.35;border-bottom:1px dotted #9aa1ad}
 .lt-more{color:#b08a4a;font-size:10px;text-transform:uppercase;letter-spacing:.06em}
 #ltTip{position:fixed;display:none;z-index:2147483646;max-width:460px;max-height:60vh;overflow:auto;background:#0e1a2b;color:#fff;border-left:4px solid #b08a4a;padding:12px 14px;font-size:12.5px;line-height:1.55;border-radius:2px;box-shadow:0 10px 30px rgba(0,0,0,.35);white-space:pre-wrap;word-break:break-word;pointer-events:none}
@@ -141,7 +145,7 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:var(--ink)!import
 <div class="shell">
 <aside class="sidebar">
 <div class="brand"><span class="logo"><svg viewBox="0 0 24 24"><path d="M4 20V4h16"/><path d="M4 20h16V8"/><path d="M9 15V9h6"/></svg></span><span><i>IFC</i></span></div>
-<div id="entBox" style="display:none;margin:16px 4px 2px"><div style="font-size:9.5px;font-weight:700;letter-spacing:.2em;color:#8791a3;margin:0 0 6px 4px">ENTITY</div><select id="entSel" title="Entity (company name), taken from the RCM" style="width:100%;box-sizing:border-box;background:#e9e6dc;border:1px solid #d6d1c2;color:#3a4556;border-radius:3px;padding:6px 8px;font-size:12px"></select></div>
+<div id="entBox" style="display:none;margin:16px 4px 2px"><div style="font-size:9.5px;font-weight:700;letter-spacing:.2em;color:#8791a3;margin:0 0 6px 4px">ENTITY</div><select id="entSel" title="Entity (company name), taken from the RCM"></select></div>
 <div id="roleNav"></div>
 <div id="procNav"><div class="nav-section">Processes</div><div id="procList"></div></div>
 <div id="sbFoot"><div id="odChip"></div><div class="sbRow"><button class="sbBtn" id="sbBack" title="Undo the last change" disabled>&larr; Back</button><button class="sbBtn" id="sbReset" title="Reset this page only">Reset</button></div><button class="sbBtn" id="sbResetAll" title="Erase the entire data" style="width:100%;margin-top:8px;color:#e9a3ab;border-color:rgba(233,163,171,.4)">Reset All</button></div>
@@ -197,7 +201,7 @@ function setProcs(p){localStorage.setItem("aglius_processes",JSON.stringify(p));
 function getRcmFiles(){try{return JSON.parse(localStorage.getItem("aglius_rcm_files"))||[]}catch(e){return[]}}
 function setRcmFiles(f){localStorage.setItem("aglius_rcm_files",JSON.stringify(f));pushState()}
 function rcmShort(f){if(f.ts){try{return new Date(f.ts).toLocaleString("en-GB",{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit",hour12:true})}catch(e){}}return String(f.uploadedAt||"").replace(/(\d{1,2}:\d{2}):\d{2}/,"$1")}
-function rcmUploads(){var m={},o=[];getRcmFiles().forEach(function(f){var k=f.fileName+"|"+rcmShort(f);if(!m[k]){m[k]={fileName:f.fileName,when:rcmShort(f),procs:0,count:0};o.push(m[k])}m[k].procs++;m[k].count+=(+f.count||0)});return o}
+function rcmUploads(){var m={},o=[];getRcmFiles().forEach(function(f){var k=f.fileName+"|"+rcmShort(f);if(!m[k]){m[k]={fileName:f.fileName,entity:f.entity||"",when:rcmShort(f),procs:0,count:0};o.push(m[k])}m[k].procs++;m[k].count+=(+f.count||0)});return o}
 function esc(t){return String(t==null?"":t).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function save(){localStorage.setItem("aglius_controls",JSON.stringify(controls));localStorage.setItem("aglius_events",JSON.stringify(events));pushState()}
 let toastTimer;
@@ -604,9 +608,9 @@ let rcmPending=null,rcmReport=null;
 function parseCSV(t){let rows=[],r=[],f="",q=false;for(let i=0;i<t.length;i++){let c=t[i];if(q){if(c==='"'){if(t[i+1]==='"'){f+='"';i++}else q=false}else f+=c}else if(c==='"')q=true;else if(c===","){r.push(f);f=""}else if(c==="\n"||c==="\r"){if(c==="\r"&&t[i+1]==="\n")i++;r.push(f);f="";rows.push(r);r=[]}else f+=c}if(f!==""||r.length){r.push(f);rows.push(r)}return rows.filter(x=>x.some(y=>y.trim()))}
 function renderAdminRcm(){
  let files=getRcmFiles(),ps=getProcs(),pend=rcmPending;
- let link=rcmReport?`<div class="result ${rcmReport.skipped.length?"warn":"ok"}"><h4>RCM — auto-mapped using the Process column</h4>${rcmReport.mapped.length?`<table class="table"><tr><th>Process</th><th>Controls imported</th></tr>${rcmReport.mapped.map(m=>`<tr><td><b>${esc(m.process)}</b></td><td>${m.count}</td></tr>`).join("")}</table>`:""}${rcmReport.skipped.length?`<div class="exception"><b>${rcmReport.skipped.reduce((n,x)=>n+x.count,0)} control(s) NOT imported</b> because their Process value does not match any process in Process Management: ${rcmReport.skipped.map(x=>"<b>"+esc(x.value||"(blank)")+"</b> ("+x.count+")").join(", ")}. Create the process (exact same name) in Process Management and upload the RCM again.</div>`:""}</div>`:"";
+ let link=rcmReport?`<div class="result ${rcmReport.skipped.length?"warn":"ok"}"><h4>RCM — auto-mapped using the Process column</h4>${rcmReport.entities&&rcmReport.entities.length?`<div style="margin:6px 0 10px;font-size:13px">Entity: <b>${rcmReport.entities.map(esc).join(", ")}</b>${rcmReport.newEntities&&rcmReport.newEntities.length?" — new entity, added to the Entity dropdown (top left).":" — existing entity, its controls were replaced."} Its controls are kept separate from other entities.</div>`:""}${rcmReport.mapped.length?`<table class="table"><tr><th>Process</th><th>Controls imported</th></tr>${rcmReport.mapped.map(m=>`<tr><td><b>${esc(m.process)}</b></td><td>${m.count}</td></tr>`).join("")}</table>`:""}${rcmReport.skipped.length?`<div class="exception"><b>${rcmReport.skipped.reduce((n,x)=>n+x.count,0)} control(s) NOT imported</b> because their Process value does not match any process in Process Management: ${rcmReport.skipped.map(x=>"<b>"+esc(x.value||"(blank)")+"</b> ("+x.count+")").join(", ")}. Create the process (exact same name) in Process Management and upload the RCM again.</div>`:""}</div>`:"";
  document.getElementById("admin-rcm").innerHTML=`<div class="panel"><h3>RCM Upload</h3><p class="muted">Upload an RCM file. The RCM must have a <b>Process</b> column. Each control is automatically mapped to the process of the same name listed in Process Management (no manual mapping).</p><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:4px"><button class="btn secondary" id="rcmOD" title="Reads the newest file in OneDrive: IFC / RCM" style="padding:5px 12px;font-size:12px;font-weight:500;background:transparent;border:1px solid #c9c5b8;color:#4a5568;cursor:pointer">Auto Upload</button><span class="muted" style="font-size:12px">or choose a file manually:</span><input type="file" id="rcmFile"></div>${link}</div>
- <div class="panel"><h3>Uploaded RCM Files</h3>${files.length?`<table class="table"><tr><th>File</th><th>Linked Processes</th><th>Controls</th><th>Uploaded</th></tr>${rcmUploads().reverse().map(u=>`<tr><td><b>${esc(u.fileName)}</b></td><td>${u.procs}</td><td>${u.count}</td><td>${esc(u.when)}</td></tr>`).join("")}</table>`:'<div class="empty">No RCM files uploaded yet.</div>'}</div>`;
+ <div class="panel"><h3>Uploaded RCM Files</h3>${files.length?`<table class="table"><tr><th>File</th><th>Entity</th><th>Linked Processes</th><th>Controls</th><th>Uploaded</th></tr>${rcmUploads().reverse().map(u=>`<tr><td><b>${esc(u.fileName)}</b></td><td>${esc(u.entity)||"—"}</td><td>${u.procs}</td><td>${u.count}</td><td>${esc(u.when)}</td></tr>`).join("")}</table>`:'<div class="empty">No RCM files uploaded yet.</div>'}</div>`;
  document.getElementById("rcmFile").onchange=e=>{let f=e.target.files[0];if(!f)return;readRcmRows(f).then(rows=>handleRcmRows(f.name,rows)).catch(err=>toast("Could not read file: "+err.message))};
 document.getElementById("rcmOD").onclick=rcmFromOneDrive;
 }
@@ -636,8 +640,8 @@ function handleRcmRows(fileName,rows){
   if(!list.length){rcmPending=null;renderAdminRcm();return toast("File has no data rows")}
   if(iProc<0){rcmReport=null;renderAdminRcm();return toast("Could not import: the RCM has no 'Process' column. Add a column named Process and upload again.",true)}
   let finish=()=>{try{localStorage.setItem("aglius_rcm_cols",JSON.stringify(H))}catch(e){}autoImportRcm(fileName,list)};
-  let _ps=getProcs(),_m=list.filter(x=>matchProcess(x.procVal,_ps)).length;
-  if(controls.length&&_m>0)return askBox("Override the Control Library?","The Control Library already has "+controls.length+" control(s). Uploading this RCM replaces them with the "+_m+" control(s) from the new RCM, and everything is mapped to the new RCM.\n\nOld run results for the replaced controls are cleared. You can undo this with Back.","Override",async()=>{controls=[];try{await fetch("/api/auto/clearlog",{method:"POST"})}catch(e){}finish()});
+  let _ps=getProcs(),_ok=list.filter(x=>matchProcess(x.procVal,_ps)),_m=_ok.length,ents=[...new Set(_ok.map(x=>x.entity||""))],clash=controls.filter(c=>ents.includes(c.entity||"")),lbl=ents.map(e=>e||"(no entity)").join(", ");
+  if(clash.length&&_m>0)return askBox("Replace this entity's controls?","Entity "+lbl+" already has "+clash.length+" control(s). Uploading this RCM replaces only those with the "+_m+" control(s) from the new RCM.\n\nControls of every other entity are not touched. You can undo this with Back.","Replace",async()=>{controls=controls.filter(c=>!ents.includes(c.entity||""));if(!controls.length){try{await fetch("/api/auto/clearlog",{method:"POST"})}catch(e){}}finish()});
   finish()};
  if(prev&&prev.length){let pn=prev.map(normCol),cn=H.map(normCol),miss=prev.filter((x,i)=>!cn.includes(pn[i])),added=H.filter((x,i)=>!pn.includes(cn[i]));
   if(miss.length||added.length)return askBox("RCM structure is different","This RCM does not have the same columns as the previous RCM.\n\n"+(miss.length?"Missing columns: "+miss.join(", ")+"\n":"")+(added.length?"New columns: "+added.join(", ")+"\n":"")+"\nDo you still want to upload it?","Upload anyway",go)}
@@ -672,15 +676,17 @@ function autoImportRcm(fileName,rows){
  if(!ps.length){rcmReport=null;renderAdminRcm();return toast("No processes exist yet. Create the processes in Process Management first, then upload the RCM.",true)}
  let groups={},skippedMap={};
  rows.forEach(x=>{let p=matchProcess(x.procVal,ps);if(p){(groups[p]=groups[p]||[]).push(x)}else{let k=x.procVal||"";skippedMap[k]=(skippedMap[k]||0)+1}});
- let mapped=[],files=getRcmFiles(),_ts=Date.now(),_at=new Date(_ts).toLocaleString();
+ let _before=[...new Set(controls.map(c=>c.entity).filter(Boolean))];let mapped=[],files=getRcmFiles(),_ts=Date.now(),_at=new Date(_ts).toLocaleString();
  Object.keys(groups).forEach(proc=>{let list=groups[proc],seq=controls.filter(c=>c.process===proc).length;
-  list.forEach(x=>{if(!x.id)x.id=proc.replace(/[^A-Za-z0-9]/g,"").slice(0,4).toUpperCase()+"-"+String(++seq).padStart(3,"0");let i=controls.findIndex(c=>c.id===x.id);let n={...x,process:proc,status:"Pending",exceptions:0};delete n.procVal;if(i>=0){let u={...x,process:proc};delete u.procVal;controls[i]={...controls[i],...u}}else{let sp=getPrompts()[n.id];if(sp&&sp.prompt)n.testingPrompt=sp.prompt;controls.push(n)}});
-  files.push({fileName:fileName,process:proc,count:list.length,uploadedAt:_at,ts:_ts});mapped.push({process:proc,count:list.length})});
+  list.forEach(x=>{if(!x.id)x.id=proc.replace(/[^A-Za-z0-9]/g,"").slice(0,4).toUpperCase()+"-"+String(++seq).padStart(3,"0");let i=controls.findIndex(c=>c.id===x.id&&(c.entity||"")===(x.entity||""));let n={...x,process:proc,status:"Pending",exceptions:0};delete n.procVal;if(i>=0){let u={...x,process:proc};delete u.procVal;controls[i]={...controls[i],...u}}else{let sp=getPrompts()[n.id];if(sp&&sp.prompt&&(!sp.entity||!n.entity||String(sp.entity).toLowerCase()===String(n.entity).toLowerCase()))n.testingPrompt=sp.prompt;controls.push(n)}});
+  files.push({fileName:fileName,process:proc,entity:[...new Set(list.map(x=>x.entity).filter(Boolean))].join(", "),count:list.length,uploadedAt:_at,ts:_ts});mapped.push({process:proc,count:list.length})});
  let skipped=Object.keys(skippedMap).map(k=>({value:k,count:skippedMap[k]}));
- setRcmFiles(files);rcmReport={fileName,mapped,skipped};rcmPending=null;renderAll();
+ let _ents=[...new Set(Object.keys(groups).reduce((a,pn)=>a.concat(groups[pn].map(x=>x.entity).filter(Boolean)),[]))],_known=_ents.filter(e=>!_before.includes(e));
+ if(_ents.length===1){try{localStorage.setItem("ifc_entity",_ents[0])}catch(e){}}
+ setRcmFiles(files);rcmReport={fileName,mapped,skipped,entities:_ents,newEntities:_known};rcmPending=null;renderAll();
  let tot=mapped.reduce((n,m)=>n+m.count,0);
  if(skipped.length)toast(tot+" control(s) imported. "+skipped.reduce((n,x)=>n+x.count,0)+" NOT imported: Process value does not match any listed process.",true);
- else toast(tot+" control(s) auto-mapped to "+mapped.map(m=>m.process).join(", "))}
+ else toast(tot+" control(s) imported"+(_ents.length?" for entity "+_ents.join(", ")+(_known.length?" (new entity added to the dropdown)":""):"")+", mapped to "+mapped.map(m=>m.process).join(", "))}
 const ctlState={admin:{q:"",proc:"",page:1},owner:{q:"",proc:"",page:1}};const CTL_PAGE=10;
 const ctlHost={admin:"admin-controls",owner:"controls"};
 function rawOf(c){return c.raw||{"Control ID":c.id,"Risk":c.risk}}
@@ -705,7 +711,7 @@ function openCtlDetail(i){var c=controls[i];if(!c)return;var r=rawOf(c),keys=Obj
  var d=document.getElementById("ctlDetBg");if(!d){d=document.createElement("div");d.id="ctlDetBg";d.className="modal-bg";d.innerHTML='<div class="modal" style="width:min(1100px,96vw);height:92vh;max-height:92vh"><div class="modal-h"><h3 id="ctlDetT"></h3><button class="icon" onclick="closeCtlDetail()">✕</button></div><div class="modal-b" id="ctlDetB" style="flex:1"></div><div class="modal-f"><button class="btn secondary" onclick="closeCtlDetail()">Close</button></div></div>';d.addEventListener("click",function(e){if(e.target===d)closeCtlDetail()});document.body.appendChild(d)}
  document.getElementById("ctlDetT").textContent="Control · "+c.id;
  var row=function(k,v){v=String(v==null?"":v).trim();return '<div style="display:grid;grid-template-columns:230px 1fr;gap:18px;padding:13px 0;border-bottom:1px solid var(--line)"><div style="font-size:10.5px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--ink)">'+esc(k)+'</div><div style="white-space:pre-wrap;line-height:1.6;font-size:14px">'+(esc(v)||'<span class="muted">—</span>')+'</div></div>'};
- document.getElementById("ctlDetB").innerHTML=row("Linked Process",c.process)+(c.entity?row("Entity",c.entity):"")+keys.map(function(k){return row(k,r[k])}).join("")+row("Testing Prompt",c.testingPrompt||"Not configured");
+ var tp=String(c.testingPrompt||"").trim();document.getElementById("ctlDetB").innerHTML='<div style="background:#f7f4ea;border:1px solid var(--line);border-left:5px solid #b08a4a;border-radius:3px;padding:16px 18px;margin-bottom:10px"><div style="font-size:10.5px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--ink);margin-bottom:8px">Testing Prompt</div><div style="white-space:pre-wrap;line-height:1.65;font-size:14.5px">'+(tp?esc(tp):'<span style="color:#b2433b">No testing prompt configured for this control yet.</span>')+'</div></div>'+row("Linked Process",c.process)+(c.entity?row("Entity",c.entity):"")+keys.map(function(k){return row(k,r[k])}).join("");
  d.classList.add("show")}
 function closeCtlDetail(){var d=document.getElementById("ctlDetBg");if(d)d.classList.remove("show")}
 (function(){var tip=null;function mk(){if(!tip){tip=document.createElement("div");tip.id="ltTip";document.body.appendChild(tip)}return tip}
@@ -886,9 +892,15 @@ async function runFlow(){if(blockAll())return;
 }
 let managing=-1;
 function manageControl(i){
- let c=controls[i];if(!c)return;managing=i;let r=rawOf(c);
+ let c=controls[i];if(!c)return;managing=i;let r=rawOf(c),keys=Object.keys(r);
+ const find=re=>keys.findIndex(k=>re.test(String(k).toLowerCase().replace(/[^a-z0-9]/g,"")));
+ let iRisk=find(/^(risk|riskdescription)$/),iProc=find(/^(process|processname|businessprocess)$/),iEnt=find(/^(entity|entityname|company|companyname|legalentity|businessentity)$/);
+ const ro=(l,v)=>`<div class="fld"><label>${esc(l)}</label><input value="${esc(v||"")}" disabled></div>`;
+ let riskV=iRisk>=0?String(r[keys[iRisk]]??""):String(c.risk||"");
  document.getElementById("modalTitle").textContent="Manage Control · "+c.id;
- document.getElementById("modalBody").innerHTML=`<div class="fld"><label>Linked Process</label><input value="${esc(c.process)}" disabled></div>`+Object.keys(r).map((k,j)=>{let v=String(r[k]??"");return `<div class="fld"><label>${esc(k)}</label>${v.length>70||v.includes("\n")?`<textarea data-k="${j}">${esc(v)}</textarea>`:`<input data-k="${j}" value="${esc(v)}">`}</div>`}).join("")+`<div class="fld"><label>Testing Prompt</label><textarea id="testingPrompt" placeholder="Enter the testing prompt for this control">${esc(c.testingPrompt||"")}</textarea></div>`;
+ document.getElementById("modalBody").innerHTML=ro("Linked Process",c.process)+ro("Control ID",c.id)+ro("Entity",iEnt>=0?r[keys[iEnt]]:c.entity)+ro("Process",iProc>=0?r[keys[iProc]]:c.process)+
+  (iRisk>=0?`<div class="fld"><label>${esc(keys[iRisk])}</label><textarea data-k="${iRisk}">${esc(riskV)}</textarea></div>`:`<div class="fld"><label>Risk</label><textarea disabled>${esc(riskV)}</textarea></div>`)+
+  `<div class="fld"><label>Testing Prompt</label><textarea id="testingPrompt" style="min-height:160px" placeholder="Enter the testing prompt for this control">${esc(c.testingPrompt||"")}</textarea></div>`;
  document.getElementById("modalBg").classList.add("show");
 }
 function closeModal(){document.getElementById("modalBg").classList.remove("show");managing=-1}
