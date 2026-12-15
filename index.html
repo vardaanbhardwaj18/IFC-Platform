@@ -455,14 +455,48 @@ function arRow(c){let i=cix(c),a=c.autoRun,ap=c.approval,en=arErrN(c),need=!!(c.
  return `<tr><td><b>${esc(c.id)}</b><div class="ar-sub"><span class="tag">${esc(c.process)}</span></div></td><td style="white-space:nowrap">${last}</td><td style="min-width:150px">${res}</td><td style="text-align:center">${exc}</td><td style="min-width:200px">${apv}</td><td><div class="ar-act"><button class="sbtn pri" ${c.lastRun?"":"disabled"} onclick="openFlow(${i},true)" title="Open the full result and export CSV">Results</button><button class="sbtn" ${en?"":"disabled"} onclick="openAutoErrors(${i})" title="Exceptions and problems">Exceptions${en?`<span class="bd">${en}</span>`:""}</button><button class="sbtn" ${a?"":"disabled"} onclick="openAutoDetail(${i})" title="Run history">History</button></div></td></tr>`}
 function arTable(list){let l=list.slice().sort((x,y)=>{let nx=!!(x.lastRun&&canRespond(x)&&x.approval.status!=="Resubmitted"),ny=!!(y.lastRun&&canRespond(y)&&y.approval.status!=="Resubmitted");if(nx!==ny)return nx?-1:1;return arTs(y.autoRun&&y.autoRun.at)-arTs(x.autoRun&&x.autoRun.at)});
  return `<div style="overflow-x:auto"><table class="table ar-t"><tr><th>Control</th><th>Last run</th><th>Result</th><th style="text-align:center">Exceptions</th><th>Approver status &amp; comment</th><th>Actions</th></tr>${l.map(arRow).join("")}</table></div>`}
+
+/* ===== Dashboard Automated Runs: summary strip, one filter row, runs grouped by process ===== */
+var darF={proc:"",f:"all"},darClosed={};
+function darKind(x){var s=x.s,a=x.c.autoRun;if(s)return arResOf(s)==="Failed"?"failed":"passed";if(x.issue)return"error";if(a&&a.result==="error")return"error";if(a&&a.result==="missing")return"missing";if(a&&a.result==="skipped")return"skipped";return"notrun"}
+function darNeed(x){var c=x.c;return !!(x.s&&c.lastRun&&(c.lastRun.period||"")===(x.p||"")&&canRespond(c)&&c.approval&&c.approval.status!=="Resubmitted")}
+function darSet(o){for(var k in o)darF[k]=o[k];darRefresh()}
+function darRow(x){var c=x.c,i=controls.indexOf(c),s=x.s,k=darKind(x),need=darNeed(x),pe=encodeURIComponent(x.p||""),a=c.autoRun||{},m=String(a.message||x.issue||""),D='<span class="ad-dash">—</span>',
+ per=x.p?'<span class="ad-per">'+esc(x.p)+'</span>':D,res,exc=D,apv=D,when=D,rb='<button class="sbtn" disabled>Results</button>',eb,en=0;
+ if(s){var isL=!!(c.lastRun&&(c.lastRun.period||"")===(x.p||""));en=(s.exceptions||((s.ai||{}).exceptions||[]).length||0)+(isL&&a.result==="error"?1:0);
+  res='<span class="pill '+(k==="passed"?"pass":"fail")+'">'+(k==="passed"?"Passed":"Failed")+'</span>';
+  exc=s.exceptions?'<b class="ad-exc bad">'+s.exceptions+'</b>':'<span class="ad-exc">0</span>';
+  apv=(s.approval&&s.approval.status?apvPill(s.approval.status):D)+(need?'<div class="ad-need">Needs your response</div>':'');
+  when=esc(arShort(s.at)||"—");rb='<button class="sbtn pri" onclick="arView('+i+',\''+pe+'\')" title="Result summary for this period">Results</button>';
+  eb='<button class="sbtn quiet" onclick="openAutoErrors('+i+',\''+pe+'\')" title="Exceptions and run errors">Errors'+(en?'<span class="bd">'+en+'</span>':'')+'</button>'}
+ else if(x.issue){res='<span class="pill fail">Not tested</span><div class="ad-why" title="'+esc(m)+'">'+esc(m.slice(0,70))+(m.length>70?"…":"")+'</div>';
+  eb='<button class="sbtn quiet" onclick="openAutoErrors('+i+',\''+pe+'\')">Errors<span class="bd">1</span></button>'}
+ else{var lbl=k==="error"?"Error":k==="missing"?"Not in drive":k==="skipped"?"Skipped":"Not run";
+  res='<span class="pill '+(k==="error"?"fail":"info")+'">'+lbl+'</span>'+(k==="missing"?'<div class="ad-why">This process folder is not in OneDrive yet.</div>':(k==="error"||k==="skipped")&&m?'<div class="ad-why" title="'+esc(m)+'">'+esc(m.slice(0,70))+(m.length>70?"…":"")+'</div>':"");
+  when=a.at?esc(arShort(a.at)):D;eb='<button class="sbtn quiet" '+(k==="error"?"":"disabled ")+'onclick="openAutoErrors('+i+')">Errors</button>'}
+ return '<tr class="'+k+(need?" need":"")+'"><td><b>'+esc(c.id)+'</b></td><td>'+per+'</td><td>'+res+'</td><td class="ad-c">'+exc+'</td><td>'+apv+'</td><td class="ad-when">'+when+'</td><td><div class="ar-act">'+rb+eb+'</div></td></tr>'}
+function darBuild(){var all=arRowsFor(window._darCur||"",false),procs=[...new Set(all.map(function(x){return x.c.process}))].sort(),rows=darF.proc?all.filter(function(x){return x.c.process===darF.proc}):all,
+ n={all:rows.length,passed:0,failed:0,error:0,skipped:0,missing:0,notrun:0,need:0};
+ rows.forEach(function(x){n[darKind(x)]++;if(darNeed(x))n.need++});
+ var cell=function(f,l,v,c,always){if(!always&&!v)return"";return '<button class="ad-cell'+(darF.f===f?" on":"")+'" style="--c:'+c+'" onclick="darSet({f:\''+(darF.f===f&&f!=="all"?"all":f)+'\'})"><span>'+l+'</span><b>'+v+'</b></button>'};
+ var strip='<div class="ad-strip">'+cell("all","All runs",n.all,"#16294a",1)+cell("passed","Passed",n.passed,"#2c7a58",1)+cell("failed","Failed",n.failed,"#b2433b",1)+cell("need","Needs your response",n.need,"#a67c2e",1)+cell("error","Errors",n.error,"#8e342d")+cell("skipped","Skipped",n.skipped,"#6b7280")+cell("missing","Not in drive",n.missing,"#6b7280")+cell("notrun","Not run",n.notrun,"#6b7280")+'</div>';
+ var tb='<div class="ad-bar"><label>Process<select onchange="darSet({proc:this.value})"><option value="">All processes</option>'+procs.map(function(p){return '<option'+(p===darF.proc?' selected':'')+'>'+esc(p)+'</option>'}).join("")+'</select></label><span class="ad-show">'+(darF.f==="all"?"Showing all runs":"Filtered: "+(({passed:"Passed",failed:"Failed",need:"Needs your response",error:"Errors",skipped:"Skipped",missing:"Not in drive",notrun:"Not run"})[darF.f]||""))+(darF.f!=="all"||darF.proc?' · <a href="javascript:void 0" onclick="darSet({f:\'all\',proc:\'\'})">Clear</a>':"")+'</span></div>';
+ var vis_=rows.filter(function(x){return darF.f==="all"||(darF.f==="need"?darNeed(x):darKind(x)===darF.f)}),g={};
+ vis_.forEach(function(x){(g[x.c.process]=g[x.c.process]||[]).push(x)});
+ var body=Object.keys(g).sort().map(function(p){var l=g[p],ps=l.filter(function(x){return darKind(x)==="passed"}).length,fl=l.filter(function(x){return darKind(x)==="failed"}).length,nd=l.filter(darNeed).length,ctl=new Set(l.map(function(x){return x.c.id})).size;
+  return '<details class="ad-g" data-p="'+esc(p)+'"'+(darClosed[p]?"":" open")+' ontoggle="darClosed[this.dataset.p]=!this.open"><summary><i class="ad-chev"></i><b>'+esc(p)+'</b><span class="ad-cnt">'+ctl+' control'+(ctl===1?"":"s")+' · '+l.length+' run'+(l.length===1?"":"s")+'</span><span class="ad-tags">'+(ps?'<em class="g">'+ps+' passed</em>':"")+(fl?'<em class="r">'+fl+' failed</em>':"")+(nd?'<em class="a">'+nd+' need response</em>':"")+'</span></summary><div class="ad-tw"><table class="ad-t"><tr><th>Control</th><th>Period</th><th>Result</th><th class="ad-c">Exceptions</th><th>Approver status</th><th>Run date</th><th>Actions</th></tr>'+l.map(darRow).join("")+'</table></div></details>'}).join("");
+ return strip+tb+'<div class="ad-list">'+(body||'<div class="empty">No runs match this filter. <a href="javascript:void 0" onclick="darSet({f:\'all\',proc:\'\'})">Show all runs</a></div>')+'</div>'}
+function darHint(j){var a=arMode(j)==="auto";return '<div class="ad-hint">'+(a?'<b>Automatic</b> · new month folders in OneDrive are picked up and tested within about a minute. <b>Run Auto-Test Now</b> re-tests every period.':'<b>Manual</b> · nothing runs by itself. Use <b>Generate Flow</b> in the Control Library to test a control.')+'</div>'}
+function darRefresh(){var b=document.getElementById("autoBody");if(!b)return;var C=arCounts();
+ b.innerHTML=C.el.length?darHint(window._darJ)+darBuild():'<div class="empty">'+(vis().length?vis().length+" control(s) exist but none has both a testing prompt and a process. Ask Admin to add a testing prompt under Controls, Manage.":"No controls in the Control Library yet. Upload an RCM under Admin first.")+'</div>'}
 async function loadAuto(){let sub=document.getElementById("autoSub"),body=document.getElementById("autoBody");if(!sub||!body)return false;
  let j=null;try{let r=await fetch("/api/auto/status"+roleQ("?"));if(r.ok)j=await r.json()}catch(e){}
  let C=arCounts();
  let wb=document.getElementById("autoCtl");if(wb)wb.innerHTML=arCtlHtml(j);
  let L=j&&j.last,trg=L&&L.trigger?String(L.trigger).replace(/^./,function(m){return m.toUpperCase()}):"";
- sub.innerHTML=!j?"Status unavailable":j.running?"<b>Running…</b>":L?"Last run · <b>"+esc(arShort(L.finishedAt||L.startedAt))+"</b>"+(trg?" · "+esc(trg):"")+(L.error?" · <b style='color:#b2433b' title=\""+esc(L.error)+"\">Error</b>":""):"No run yet"+(j.dailyAt?" · daily "+esc(j.dailyAt)+" UTC":"");
+ sub.innerHTML='<span class="ad-dot '+(j&&j.running?"run":"idle")+'"></span>'+(!j?"Status unavailable":j.running?"<b>Running…</b>":L?"Last run · <b>"+esc(arShort(L.finishedAt||L.startedAt))+"</b>"+(trg?" · "+esc(trg):"")+(L.error?" · <b style='color:#b2433b' title=\""+esc(L.error)+"\">Error</b>":""):"No run yet"+(j.dailyAt?" · daily "+esc(j.dailyAt)+" UTC":""));
  let cur="";try{cur=(typeof curPeriod==="function"?curPeriod():"")||""}catch(e){}
- body.innerHTML=(location.hash==="#/autoruns"?arNote(j):"")+(C.el.length?'<div style="max-height:540px;overflow-y:auto">'+arTbl(arRowsFor(cur,false),true)+'</div>':'<div class="empty">'+(vis().length?vis().length+" control(s) exist but none has both a testing prompt and a process. Ask Admin to add a testing prompt under Controls, Manage.":"No controls in the Control Library yet. Upload an RCM under Admin first.")+'</div>');
+ if(location.hash!=="#/autoruns"){window._darJ=j;window._darCur=cur;darRefresh()}else{body.innerHTML=(location.hash==="#/autoruns"?arNote(j):"")+(C.el.length?'<div style="max-height:540px;overflow-y:auto">'+arTbl(arRowsFor(cur,false),true)+'</div>':'<div class="empty">'+(vis().length?vis().length+" control(s) exist but none has both a testing prompt and a process. Ask Admin to add a testing prompt under Controls, Manage.":"No controls in the Control Library yet. Upload an RCM under Admin first.")+'</div>');}
  return !!(j&&j.running)}
 function arHint(m){m=String(m||"");
  if(/not connected|Connect OneDrive|refused the saved sign-in/i.test(m))return "OneDrive is not connected (or the sign-in expired). Click Connect OneDrive at the bottom-left of the menu, sign in, then run again.";
@@ -1216,6 +1250,48 @@ input[type=file]{font-size:12.5px}
 .pc-chip{display:inline-flex;align-items:center;gap:8px;background:#fff;border:1px solid #d9d3c0;border-radius:20px;padding:4px 6px 4px 12px;font-size:12px;max-width:100%}
 .pc-chip .pc-fn{max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pc-chip i{font-style:normal;color:var(--muted);font-size:11px}
 .pc-chip button{border:0;background:#eee9d9;border-radius:50%;width:20px;height:20px;font-size:10px;line-height:20px;padding:0}.pc-chip button:hover{background:#e6c9c5;color:#8e342d}
+
+/* ===== Dashboard Automated Runs: calm layout ===== */
+#autoPanel{padding:18px 20px}
+#autoPanel .ar-top{align-items:flex-start;margin-bottom:10px}
+#autoSub{display:inline-flex;align-items:center;gap:8px;font-size:12.5px}
+.ad-dot{width:8px;height:8px;border-radius:50%;background:#9aa3b0;flex:none}.ad-dot.idle{background:#2c7a58}.ad-dot.run{background:var(--brass);animation:adPulse 1.2s ease-in-out infinite}
+@keyframes adPulse{50%{box-shadow:0 0 0 6px rgba(176,138,74,.18)}}
+.ad-hint{font-size:12.5px;color:#5b6472;background:#faf8f1;border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:0 0 14px}
+.ad-strip{display:flex;border:1px solid var(--line);border-radius:10px;background:#fff;overflow:hidden;margin-bottom:14px;flex-wrap:wrap}
+.ad-cell{flex:1 1 110px;text-align:left;border:0;border-right:1px solid var(--line);background:transparent;padding:11px 14px;display:flex;flex-direction:column;gap:3px;position:relative}
+.ad-cell:last-child{border-right:0}
+.ad-cell span{font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:#5b6472;font-weight:600}
+.ad-cell b{font-family:var(--serif);font-size:24px;line-height:1.1;color:var(--c)}
+.ad-cell:hover{background:#faf8f1}.ad-cell.on{background:#f6f0dc}.ad-cell.on:after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;background:var(--c)}
+.ad-bar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.ad-bar label{display:flex;align-items:center;gap:8px;font-size:11px;text-transform:uppercase;letter-spacing:.1em;color:#5b6472;font-weight:600}
+.ad-bar select{padding:7px 28px 7px 10px;border:1px solid #cfc9b8;border-radius:6px;background:#fff;font-size:13px;text-transform:none;letter-spacing:0;color:var(--ink);font-weight:500}
+.ad-show{font-size:12.5px;color:#5b6472}.ad-show a{color:#16294a;font-weight:600}
+.ad-list{display:flex;flex-direction:column;gap:10px;max-height:560px;overflow:auto;padding-right:2px}
+.ad-g{border:1px solid var(--line);border-radius:10px;background:#fff}
+.ad-g summary{display:flex;align-items:center;gap:12px;padding:11px 14px;cursor:pointer;list-style:none;flex-wrap:wrap}
+.ad-g summary::-webkit-details-marker{display:none}.ad-g summary:hover{background:#faf8f1;border-radius:10px}
+.ad-g summary b{font-size:14px;color:var(--ink)}
+.ad-chev{width:7px;height:7px;border-right:2px solid #6b7280;border-bottom:2px solid #6b7280;transform:rotate(-45deg);transition:transform .2s;flex:none}
+.ad-g[open] .ad-chev{transform:rotate(45deg)}
+.ad-cnt{font-size:12px;color:#5b6472}
+.ad-tags{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap}
+.ad-tags em{font-style:normal;font-size:11px;font-weight:600;padding:3px 9px;border-radius:20px}
+.ad-tags .g{background:#e7f6ef;color:#146d4a}.ad-tags .r{background:#fdebed;color:#a12f3b}.ad-tags .a{background:#fff2d9;color:#95630d}
+.ad-tw{overflow-x:auto;border-top:1px solid var(--line)}
+.ad-t{width:100%;border-collapse:collapse}
+.ad-t th{text-align:left;font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:#5b6472;font-weight:600;padding:9px 14px;background:#fbfaf5;white-space:nowrap}
+.ad-t td{padding:11px 14px;border-top:1px solid #efece2;vertical-align:middle;font-size:13px}
+.ad-t tr:hover td{background:#faf8f1}
+.ad-t tr.passed td:first-child{box-shadow:inset 3px 0 0 #2c7a58}.ad-t tr.failed td:first-child,.ad-t tr.error td:first-child{box-shadow:inset 3px 0 0 #b2433b}.ad-t tr.need td:first-child{box-shadow:inset 3px 0 0 #a67c2e}
+.ad-c{text-align:center}.ad-dash{color:#a3a9b3}
+.ad-per{font-size:12px;background:#f1ecdc;color:#5a4a22;padding:3px 9px;border-radius:20px;white-space:nowrap}
+.ad-exc{font-family:var(--serif);font-size:16px;color:#5b6472}.ad-exc.bad{color:#b2433b}
+.ad-why{font-size:11.5px;color:#5b6472;margin-top:4px;max-width:260px;line-height:1.4}
+.ad-need{font-size:11px;color:#95630d;font-weight:600;margin-top:4px}
+.ad-when{white-space:nowrap;color:#3b4350;font-size:12.5px}
+.ad-t .ar-act{flex-wrap:nowrap}
 </style>
 <script>
 /* ===== Period filter: choose the month whose results the dashboards show ===== */
