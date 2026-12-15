@@ -271,10 +271,10 @@ async function autoOne(c, ctx, opts) {
   // Layout:  <root>/<Process>/Sample/*  and  <root>/<Process>/Evidence/*   (a <Control ID>/ folder inside the process folder is used first if it exists)
   const folder = ctx.rootDirs.find(d => nm(d.name) === nm(c.process)) || ctx.rootDirs.find(d => nm(d.name) && (nm(c.process).startsWith(nm(d.name)) || nm(d.name).startsWith(nm(c.process))));
   if (!folder) return { skipped: "No folder named '" + c.process + "' in OneDrive" };
-  if (!ctx.cache[folder.name]) ctx.cache[folder.name] = await odList([folder.name]);
-  let base = [folder.name], L = ctx.cache[folder.name], period = "";
+  if (!ctx.cache[folder.name]) ctx.cache[folder.name] = await odList([...ctx.prefix, folder.name]);
+  let base = [...ctx.prefix, folder.name], L = ctx.cache[folder.name], period = "";
   const cf = L.find(d => d.folder && nm(d.name) === nm(c.id));
-  if (cf) { base = [folder.name, cf.name]; L = await odList(base); }
+  if (cf) { base = [...ctx.prefix, folder.name, cf.name]; L = await odList(base); }
   // New layout: <root>/<Process>/<Period, e.g. November 2026>/Sample and Evidence. If Sample/Evidence are not directly here, use the latest period folder.
   if (!hasSampleEvidence(L)) { const pf = periodsOf(L)[0]; if (pf) { base = [...base, pf.name]; period = pf.name; L = await odList(base); } }
   const sub = rx => L.find(x => x.folder && rx.test(x.name));
@@ -378,24 +378,29 @@ function findProcFolder(dirs, process) {
 }
 const isTabF = n => /\.(xlsx|xlsm|xls|csv)$/i.test(n), extOf = n => (String(n).split(".").pop() || "").toLowerCase();
 const okEvF = n => isTabF(n) || MIMES[extOf(n)] || extOf(n) === "txt";
+async function processDirs() { // Internal Financial Controls / Processes / <process folders>. Falls back to process folders directly under the root.
+  const top = (await odList([])).filter(x => x.folder), pr = top.find(d => /^process(es)?$/.test(nm(d.name)));
+  if (pr) return { prefix: [pr.name], dirs: (await odList([pr.name])).filter(x => x.folder) };
+  return { prefix: [], dirs: top };
+}
 async function processBase(process) { // opens the process folder; returns its folder item, listing and period folders
   await msToken();
-  const dirs = (await odList([])).filter(x => x.folder), pf = findProcFolder(dirs, process);
-  if (!pf) throw new Error("No folder named '" + process + "' inside " + odRoot + " in OneDrive. Expected: Internal Financial Controls / " + process + " / <Month Year> / Sample and Evidence.");
-  const L = await odList([pf.name]);
-  return { pf, L, periods: hasSampleEvidence(L) ? [] : periodsOf(L) };
+  const pd = await processDirs(), pf = findProcFolder(pd.dirs, process);
+  if (!pf) throw new Error("No folder for process '" + process + "' in OneDrive. Expected: Internal Financial Controls / Processes / " + process + " / <Month Year> / Sample and Evidence (looked in " + odRoot + (pd.prefix.length ? "/" + pd.prefix.join("/") : "") + ").");
+  const L = await odList([...pd.prefix, pf.name]);
+  return { pf, prefix: pd.prefix, L, periods: hasSampleEvidence(L) ? [] : periodsOf(L) };
 }
 async function testPrompt(b) {
   if (!API_KEY) throw new Error("AI is not configured. Add GEMINI_API_KEY on the server.");
   const prompt = String(b.prompt || "").trim();
   if (!prompt) throw new Error("Write the testing prompt first, then click Test prompt.");
-  const { pf, L, periods } = await processBase(String(b.process || ""));
-  let base = [pf.name], period = "", lst = L;
+  const { pf, prefix, L, periods } = await processBase(String(b.process || ""));
+  let base = [...prefix, pf.name], period = "", lst = L;
   if (periods.length || !hasSampleEvidence(L)) {
     if (!periods.length) throw new Error("No period folder (like 'November 2026') found inside '" + pf.name + "'.");
     const want = String(b.period || "").trim(), ch = want ? periods.find(x => x.name === want || nm(x.name) === nm(want)) : periods[0];
     if (!ch) throw new Error("Period '" + want + "' was not found inside '" + pf.name + "'. Available: " + periods.map(x => x.name).join(", "));
-    base = [pf.name, ch.name]; period = ch.name; lst = await odList(base);
+    base = [...prefix, pf.name, ch.name]; period = ch.name; lst = await odList(base);
   }
   const where = base.join("/");
   const sd = lst.find(x => x.folder && /^sample/i.test(x.name)), ed = lst.find(x => x.folder && /^evidence/i.test(x.name));
@@ -429,7 +434,7 @@ async function runAutoAll(opts) {
     if (!API_KEY) throw new Error("GEMINI_API_KEY is not set on the server.");
     await msToken(); // fails with a clear message if the Microsoft app is not set up or OneDrive is not connected
     const controls = JSON.parse(state.aglius_controls || "[]");
-    const ctx = { rootDirs: (await odList([])).filter(x => x.folder), cache: {} };
+    const pd = await processDirs(), ctx = { rootDirs: pd.dirs, prefix: pd.prefix, cache: {} };
     for (const c of controls) {
       if (opts.only && c.id !== opts.only) continue;
       if (!c.testingPrompt || !c.process) continue;
