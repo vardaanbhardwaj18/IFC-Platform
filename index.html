@@ -329,7 +329,7 @@ function fbRows(){var out=[];vis().forEach(function(v){var c=v.__src||v,ps=arPer
 function ownerFeedbackPanel(){
  if(document.getElementById("role").value!=="Control Owner")return"";
  let l=fbRows(),need=l.filter(x=>x.need).length,pend=l.filter(x=>x.ap.status==="Pending Approval").length;
- return `<div class="panel ar-dash"><div class="ar-top"><h3>Approver Feedback</h3><span class="muted" style="font-size:12px">${need?`<b style="color:#8e342d">${need} need your response</b>`:"Nothing needs your response"}${pend?` · ${pend} awaiting approver`:""}</span></div>${l.length?`<div style="overflow:auto;max-height:420px"><table class="table"><tr><th>Control</th><th>Process</th><th>Period</th><th>Approver Status</th><th>Comment</th><th></th></tr>${l.map(x=>{let a=x.ap,pe=encodeURIComponent(x.p),n=String(a.note||"");return `<tr><td><b>${esc(x.c.id)}</b></td><td><span class="tag">${esc(x.c.process)}</span></td><td>${x.p?`<span class="tag" style="background:#efe9d8;color:#5a4a22">${esc(x.p)}</span>`:'<span class="muted">—</span>'}</td><td>${apvPill(a.status)}</td><td style="white-space:normal" title="${esc(n)}">${n?esc(n.slice(0,60))+(n.length>60?"…":""):"—"}</td><td style="white-space:nowrap">${x.latest?`<button class="btn ${x.need?"primary":"secondary"}" style="padding:4px 9px;font-size:11px" onclick="openResp(${x.i},${canRespond(x.c)?"false":"true"})">${canRespond(x.c)?"Respond":"View"}</button>`:`<button class="btn secondary" style="padding:4px 9px;font-size:11px" onclick="arView(${x.i},'${pe}')">Results</button>`}</td></tr>`}).join("")}</table></div>`:'<div class="empty">No approver feedback yet. Auto-approved runs and approver decisions for every process and period will appear here.</div>'}</div>`}
+ return `<div class="panel ar-dash"><div class="ar-top"><h3>Approver Feedback</h3><span class="muted" style="font-size:12px">${need?`<b style="color:#8e342d">${need} need your response</b>`:"Nothing needs your response"}${pend?` · ${pend} awaiting approver`:""}</span></div>${l.length?`<div style="overflow:auto;max-height:420px"><table class="table"><tr><th>Control</th><th>Process</th><th>Period</th><th>Approver Status</th><th>Comment</th><th>Post Comment</th><th></th></tr>${l.map(x=>{let a=x.ap,pe=encodeURIComponent(x.p),n=String(a.note||""),oc=(x.c.approvalLog||[]).filter(z=>z.status==="Owner Comment").length;return `<tr><td><b>${esc(x.c.id)}</b></td><td><span class="tag">${esc(x.c.process)}</span></td><td>${x.p?`<span class="tag" style="background:#efe9d8;color:#5a4a22">${esc(x.p)}</span>`:'<span class="muted">—</span>'}</td><td>${apvPill(a.status)}</td><td style="white-space:normal" title="${esc(n)}">${n?esc(n.slice(0,60))+(n.length>60?"…":""):"—"}</td><td style="white-space:nowrap"><button class="pc-btn" onclick="openPost(${x.i},'${pe}')" title="Write a comment and attach documents for the approver"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 01-11.6 7.1L4 20l1-4.6A8 8 0 1121 12z"/></svg>Post comment${oc?`<span class="pc-n">${oc}</span>`:""}</button></td><td style="white-space:nowrap">${x.latest?`<button class="btn ${x.need?"primary":"secondary"}" style="padding:4px 9px;font-size:11px" onclick="openResp(${x.i},${canRespond(x.c)?"false":"true"})">${canRespond(x.c)?"Respond":"View"}</button>`:`<button class="btn secondary" style="padding:4px 9px;font-size:11px" onclick="arView(${x.i},'${pe}')">Results</button>`}</td></tr>`}).join("")}</table></div>`:'<div class="empty">No approver feedback yet. Auto-approved runs and approver decisions for every process and period will appear here.</div>'}</div>`}
 /* ===== DASHBOARDS (Owner / Approver / CXO) + Key Insights PDF ===== */
 function cState(c){let r=c.lastRun;if(c.status==="Passed")return"Passed";let clean=false;if(r){if(r.mode==="llm"){let o=(r.ai&&r.ai.overall_result)||"";clean=!r.exceptions&&!/FAIL/i.test(o)&&(r.total>0||/PASS/i.test(o))}else clean=r.exceptions===0&&r.total>0}if(c.status!=="Failed"&&clean)return"Passed";return r||c.status==="Failed"?"Failed":"Not Started"}
 function dashM(){let st={Passed:0,Failed:0,"Not Started":0};vis().forEach(c=>st[cState(c)]++);let ap=s=>vis().filter(c=>c.lastRun&&c.approval&&c.approval.status===s);
@@ -462,7 +462,7 @@ async function loadAuto(){let sub=document.getElementById("autoSub"),body=docume
  let L=j&&j.last,trg=L&&L.trigger?String(L.trigger).replace(/^./,function(m){return m.toUpperCase()}):"";
  sub.innerHTML=!j?"Status unavailable":j.running?"<b>Running…</b>":L?"Last run · <b>"+esc(arShort(L.finishedAt||L.startedAt))+"</b>"+(trg?" · "+esc(trg):"")+(L.error?" · <b style='color:#b2433b' title=\""+esc(L.error)+"\">Error</b>":""):"No run yet"+(j.dailyAt?" · daily "+esc(j.dailyAt)+" UTC":"");
  let cur="";try{cur=(typeof curPeriod==="function"?curPeriod():"")||""}catch(e){}
- body.innerHTML=(location.hash==="#/autoruns"?arNote(j):"")+(C.el.length?'<div style="max-height:540px;overflow-y:auto">'+arTbl(arRowsFor(cur,false))+'</div>':'<div class="empty">'+(vis().length?vis().length+" control(s) exist but none has both a testing prompt and a process. Ask Admin to add a testing prompt under Controls, Manage.":"No controls in the Control Library yet. Upload an RCM under Admin first.")+'</div>');
+ body.innerHTML=(location.hash==="#/autoruns"?arNote(j):"")+(C.el.length?'<div style="max-height:540px;overflow-y:auto">'+arTbl(arRowsFor(cur,false),true)+'</div>':'<div class="empty">'+(vis().length?vis().length+" control(s) exist but none has both a testing prompt and a process. Ask Admin to add a testing prompt under Controls, Manage.":"No controls in the Control Library yet. Upload an RCM under Admin first.")+'</div>');
  return !!(j&&j.running)}
 function arHint(m){m=String(m||"");
  if(/not connected|Connect OneDrive|refused the saved sign-in/i.test(m))return "OneDrive is not connected (or the sign-in expired). Click Connect OneDrive at the bottom-left of the menu, sign in, then run again.";
@@ -539,11 +539,12 @@ function arRowsFor(sel,latestOnly){var src=vis().map(function(c){return c.__src|
  return rows}
 function arRow2(x){var c=x.c,i=controls.indexOf(c),s=x.s,res,exc,apv,when,act,per=x.p?'<span class="tag" style="background:#efe9d8;color:#5a4a22">'+esc(x.p)+'</span>':'<span class="muted">—</span>';
  if(s){var r=arResOf(s);res='<span class="pill '+(r==="Passed"?"pass":"fail")+'">'+r+'</span>';exc=s.exceptions||0;apv=s.approval&&s.approval.status?apvPill(s.approval.status):'<span class="muted">—</span>';when=esc(arShort(s.at)||"—");var pe=encodeURIComponent(x.p),isLatest=!!(c.lastRun&&(c.lastRun.period||"")===(x.p||"")),en=(s.exceptions||((s.ai||{}).exceptions||[]).length||0)+(isLatest&&c.autoRun&&c.autoRun.result==="error"?1:0);
-  act='<div class="ar-act"><button class="sbtn pri" onclick="arView('+i+',\''+pe+'\')" title="Result summary for this period">Results</button><button class="sbtn" onclick="openAutoErrors('+i+',\''+pe+'\')" title="Exceptions and run errors">Errors'+(en?'<span class="bd">'+en+'</span>':'')+'</button><button class="sbtn" '+(c.autoHistory&&c.autoHistory.length?'':'disabled ')+'onclick="openAutoDetail('+i+')" title="Run history">History</button></div>'}
+  act='<div class="ar-act"><button class="sbtn pri" onclick="arView('+i+',\''+pe+'\')" title="Result summary for this period">Results</button><button class="sbtn" onclick="openAutoErrors('+i+',\''+pe+'\')" title="Exceptions and run errors">Errors'+(en?'<span class="bd">'+en+'</span>':'')+'</button>'+(window._arNH?'':'<button class="sbtn" '+(c.autoHistory&&c.autoHistory.length?'':'disabled ')+'onclick="openAutoDetail('+i+')" title="Run history">History</button>')+'</div>'}
  else if(x.issue){var im=String(x.issue);res='<span class="pill fail">Not tested</span><div class="ar-sub ar-cm" title="'+esc(im)+'">'+esc(im.slice(0,70))+(im.length>70?"…":"")+'</div>';exc='—';apv='<span class="muted">—</span>';when='<span class="muted">—</span>';var pe2=encodeURIComponent(x.p);act='<div class="ar-act"><button class="sbtn" disabled>Results</button><button class="sbtn" onclick="openAutoErrors('+i+',\''+pe2+'\')">Errors<span class="bd">1</span></button><button class="sbtn" '+(c.autoHistory&&c.autoHistory.length?'':'disabled ')+'onclick="openAutoDetail('+i+')">History</button></div>'}
  else{var a=c.autoRun,m=a?String(a.message||""):"",miss=a&&a.result==="missing";res=a&&(a.result==="error"||a.result==="skipped"||miss)?'<span class="pill '+(a.result==="error"?"fail":"info")+'">'+(a.result==="error"?"Error":miss?"Not in drive":"Skipped")+'</span><div class="ar-sub ar-cm" title="'+esc(m)+'">'+(miss?"This process folder is not present in OneDrive yet.":esc(m.slice(0,70))+(m.length>70?"…":""))+'</div>':'<span class="pill info">Not run</span>';exc='—';apv='<span class="muted">—</span>';when=a&&a.at?esc(arShort(a.at)):'<span class="muted">—</span>';act='<div class="ar-act"><button class="sbtn" disabled>Results</button><button class="sbtn" '+(a&&a.result==="error"?'':'disabled ')+'onclick="openAutoErrors('+i+')">Errors</button><button class="sbtn" '+(a?'':'disabled ')+'onclick="openAutoDetail('+i+')">History</button></div>'}
  return '<tr><td><b>'+esc(c.id)+'</b><div class="ar-sub">'+esc(c.process)+'</div></td><td>'+per+'</td><td style="min-width:130px">'+res+'</td><td style="text-align:center">'+exc+'</td><td>'+apv+'</td><td style="white-space:nowrap">'+when+'</td><td>'+act+'</td></tr>'}
-function arTbl(rows){return rows.length?'<div style="overflow-x:auto"><table class="table ar-t"><tr><th>Control</th><th>Period</th><th>Result</th><th style="text-align:center">Exceptions</th><th>Approver status</th><th>Run date</th><th>Actions</th></tr>'+rows.map(arRow2).join("")+'</table></div>':'<div class="empty">No controls with a testing prompt and a process yet.</div>'}
+function arTbl(rows,nh){window._arNH=!!nh;try{return arTbl0(rows)}finally{window._arNH=false}}
+function arTbl0(rows){return rows.length?'<div style="overflow-x:auto"><table class="table ar-t"><tr><th>Control</th><th>Period</th><th>Result</th><th style="text-align:center">Exceptions</th><th>Approver status</th><th>Run date</th><th>Actions</th></tr>'+rows.map(arRow2).join("")+'</table></div>':'<div class="empty">No controls with a testing prompt and a process yet.</div>'}
 function arView(i,pe){var c=controls[i];if(!c)return;var p=decodeURIComponent(pe||""),s=arSnap(c,p);if(!s)return;
  var latest=c.lastRun&&(c.lastRun.period||"")===p,run;
  if(latest&&c.lastRun.ai)run=c.lastRun;else run={mode:"llm",at:s.at,model:s.model||"",sampleName:s.sampleName||"",evidenceNames:s.evidenceNames||[],ai:s.ai||{overall_result:s.overall,summary:s.summary,records:[],columns:[]}};
@@ -838,6 +839,48 @@ function openResp(i,viewOnly){let c=controls[i];if(!c)return;respIdx=i;let can=c
  document.getElementById("respBody").innerHTML=`<div id="respErr"></div><div class="result ${can?"bad":"ok"}"><h4>Current status: ${esc(a.status||"—")}</h4>${a.note?`<div><b>Approver comment:</b> ${esc(a.note)}</div>`:""}<div class="muted">${esc(a.by||"")} · ${esc(a.at||"")}</div></div>`+
  (can?`<div class="panel" style="margin-top:12px"><h3>Your Response</h3><div class="fld"><label>Comment</label><textarea id="respNote" placeholder="Reply to the approver's comment / query, or explain what you have done"></textarea></div><div class="fld"><label>Upload documents (optional, multiple — max 700 KB each, 2 MB total)</label><input type="file" id="respFiles" multiple></div><div class="muted">Both the comment and the documents are optional: you can submit with a comment only, documents only, both, or neither. The control goes back to the Approver's queue as "Resubmitted". If the test needs to be re-run, use Generate Flow first.</div></div>`:`<div class="infoBox" style="margin-top:12px">No action needed from you right now.</div>`)+approvalLogHtml(c);
  document.getElementById("respBg").classList.add("show")}
+
+/* ===== Post Comment (Control Owner -> Approver thread) ===== */
+let pcIdx=-1,pcPer="",pcFiles=[];const PC_MAX=1000;
+function pcFmt(n){return n<1024?n+" B":n<1048576?Math.round(n/1024)+" KB":(n/1048576).toFixed(1)+" MB"}
+function pcEnsure(){let d=document.getElementById("postBg");if(d)return d;d=document.createElement("div");d.id="postBg";d.className="modal-bg";
+ d.innerHTML='<div class="modal pc-modal"><div class="modal-h"><div><h3 id="pcTitle"></h3><div class="pc-sub" id="pcSub"></div></div><button class="icon" aria-label="Close" onclick="closePost()">✕</button></div><div class="modal-b pc-body"><div id="pcThread" class="pc-thread"></div><div class="pc-comp"><label for="pcText">Your comment</label><textarea id="pcText" maxlength="'+PC_MAX+'" placeholder="Write a comment for the approver…  (Ctrl + Enter to post)"></textarea><div class="pc-row"><span class="pc-hint">Visible to the approver in the approval history</span><span class="pc-cnt" id="pcCnt">0 / '+PC_MAX+'</span></div><div class="pc-drop" id="pcDrop" tabindex="0" role="button" aria-label="Attach documents"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.5l-8.6 8.6a5.5 5.5 0 01-7.8-7.8l9-9a3.7 3.7 0 015.2 5.2l-9 9a1.8 1.8 0 01-2.6-2.6l8.2-8.2"/></svg><div><b>Attach documents</b><span>Click or drop files here · max 700 KB each, 2 MB total</span></div><input type="file" id="pcFile" multiple hidden></div><div id="pcChips" class="pc-chips"></div></div></div><div class="modal-f"><button class="btn secondary" onclick="closePost()">Cancel</button><button class="btn primary" id="pcPost" onclick="submitPost()" disabled>Post comment</button></div></div>';
+ document.body.appendChild(d);
+ let t=d.querySelector("#pcText"),dz=d.querySelector("#pcDrop"),fi=d.querySelector("#pcFile");
+ t.addEventListener("input",pcSync);t.addEventListener("keydown",e=>{if((e.ctrlKey||e.metaKey)&&e.key==="Enter"){e.preventDefault();submitPost()}});
+ dz.addEventListener("click",()=>fi.click());dz.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();fi.click()}});
+ ["dragenter","dragover"].forEach(ev=>dz.addEventListener(ev,e=>{e.preventDefault();dz.classList.add("over")}));
+ ["dragleave","drop"].forEach(ev=>dz.addEventListener(ev,e=>{e.preventDefault();dz.classList.remove("over")}));
+ dz.addEventListener("drop",e=>pcAdd([...e.dataTransfer.files]));fi.addEventListener("change",()=>{pcAdd([...fi.files]);fi.value=""});
+ return d}
+function pcAdd(fl){for(const f of fl){if(pcFiles.some(x=>x.name===f.name&&x.size===f.size))continue;
+  if(f.size>700*1024){toast(f.name+" is too large (max 700 KB per file).",true);continue}
+  if(pcFiles.reduce((a,x)=>a+x.size,0)+f.size>2*1024*1024){toast("Total attachments cannot exceed 2 MB.",true);break}
+  pcFiles.push(f)}pcSync()}
+function pcRemove(i){pcFiles.splice(i,1);pcSync()}
+function pcSync(){let t=document.getElementById("pcText"),v=t.value.trim();document.getElementById("pcCnt").textContent=t.value.length+" / "+PC_MAX;
+ document.getElementById("pcChips").innerHTML=pcFiles.map((f,i)=>`<span class="pc-chip"><span class="pc-fn" title="${esc(f.name)}">${esc(f.name)}</span><i>${pcFmt(f.size)}</i><button aria-label="Remove ${esc(f.name)}" onclick="pcRemove(${i})">✕</button></span>`).join("");
+ document.getElementById("pcPost").disabled=!(v||pcFiles.length)}
+function pcThreadHtml(c){let l=(c.approvalLog||[]).filter(x=>x.note||(x.files&&x.files.length));
+ if(!l.length)return '<div class="pc-empty">No comments yet. Your comment will appear here and in the approver\'s history.</div>';
+ return l.map(x=>{let own=x.status==="Resubmitted"||x.status==="Owner Comment";
+  return `<div class="pc-msg ${own?"own":""}"><div class="pc-meta"><b>${esc(x.by)||"—"}</b>${apvPill(x.status)}${x.period?`<span class="tag">${esc(x.period)}</span>`:""}<span>${esc(sdt(x.at))}</span></div>${x.note?`<div class="pc-txt">${esc(x.note)}</div>`:""}${filesHtml(x.files)}</div>`}).join("")}
+function openPost(i,pe){if(blockAll())return;let c=controls[i];if(!c)return;pcIdx=i;pcPer=pe?decodeURIComponent(pe):"";pcFiles=[];let d=pcEnsure();
+ document.getElementById("pcTitle").textContent="Post a comment · "+c.id;
+ document.getElementById("pcSub").textContent=c.process+(pcPer?" · "+pcPer:"");
+ document.getElementById("pcText").value="";document.getElementById("pcThread").innerHTML=pcThreadHtml(c);pcSync();
+ d.classList.add("show");let th=document.getElementById("pcThread");th.scrollTop=th.scrollHeight;setTimeout(()=>document.getElementById("pcText").focus(),60)}
+function closePost(){let d=document.getElementById("postBg");if(d)d.classList.remove("show");pcIdx=-1;pcFiles=[]}
+async function submitPost(){let c=controls[pcIdx];if(!c)return;let b=document.getElementById("pcPost");if(b.disabled)return;
+ let note=document.getElementById("pcText").value.trim();if(!note&&!pcFiles.length)return;
+ b.disabled=true;b.textContent="Posting…";let files=[];
+ try{for(const f of pcFiles)files.push({name:f.name,size:f.size,data:await readAsDataUrl(f)})}catch(e){b.textContent="Post comment";pcSync();return toast("Could not read file: "+e.message,true)}
+ let entry={status:"Owner Comment",note,by:actor(),at:new Date().toLocaleString(),files,period:pcPer},n=(c.approvalLog||[]).length;
+ (c.approvalLog=c.approvalLog||[]).push(entry);
+ try{addEvent(c.id,"Control Owner: Comment posted"+(note?" — "+note.slice(0,120):"")+(files.length?" ("+files.length+" document(s))":""));renderAll()}
+ catch(e){c.approvalLog.length=n;b.textContent="Post comment";pcSync();return toast("Could not save the comment (browser storage full). Try smaller files.",true)}
+ b.textContent="Post comment";pcFiles=[];document.getElementById("pcText").value="";pcSync();
+ let th=document.getElementById("pcThread");th.innerHTML=pcThreadHtml(c);th.scrollTop=th.scrollHeight;toast("Comment posted to "+c.id);document.getElementById("pcText").focus()}
 function readAsDataUrl(f){return new Promise((res,rej)=>{let r=new FileReader();r.onload=()=>res(r.result);r.onerror=()=>rej(new Error("Could not read "+f.name));r.readAsDataURL(f)})}
 async function submitResp(){if(blockAll())return;
  let c=controls[respIdx];if(!c||!canRespond(c))return;
@@ -1120,6 +1163,59 @@ function entRender(){var b=document.getElementById("entBox"),s=document.getEleme
 #periodBar select{-webkit-appearance:none;appearance:none;background:#fff url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'><path d='M1 1l4 4 4-4' fill='none' stroke='%236b7280' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/></svg>") no-repeat right 10px center;border:1px solid #d9d4c4;border-radius:4px;padding:6px 28px 6px 10px;font-size:12.5px;font-weight:600;color:#2f3a4c;cursor:pointer;min-width:190px}
 #periodBar select:hover{border-color:#b08a4a}#periodBar select:focus{outline:0;border-color:#b08a4a;box-shadow:0 0 0 3px rgba(176,138,74,.22)}
 #periodBar .pn{color:#6b7280}
+
+/* ===== UX polish: interactive, subtle, readable (all roles) ===== */
+html{scroll-behavior:smooth}
+body{font-size:14px;line-height:1.5;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+:root{--muted:#5b6472}
+.muted,.ar-sub,.pc-hint{color:#5b6472}.ar-sub{font-size:11.5px}
+.table td{font-size:13px;line-height:1.45}.table th{font-size:10.5px}
+.table th{position:sticky;top:0;z-index:2;background:var(--paper)}
+.table tr:hover td{background:#f6f2e6}.table tr.clickable{cursor:pointer}
+.table td,.table th{transition:background .15s}
+button,select,.nav,.tag,.pill,.dx-tile,.process-card,.panel{transition:background-color .18s,border-color .18s,color .18s,box-shadow .2s,transform .2s,opacity .2s}
+button:not(:disabled),.nav,select{cursor:pointer}button:disabled{opacity:.5;cursor:not-allowed}
+.btn:not(:disabled):hover,.sbtn:not(:disabled):hover{box-shadow:0 2px 8px rgba(14,26,43,.14);transform:translateY(-1px)}
+.btn:not(:disabled):active,.sbtn:not(:disabled):active,.pc-btn:active{transform:translateY(0);box-shadow:none}
+:where(button,a,select,input,textarea,[tabindex],.nav):focus-visible{outline:2px solid var(--brass);outline-offset:2px;border-radius:3px}
+.page.active{animation:pageIn .28s ease both}@keyframes pageIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.panel,.card{border-radius:8px;box-shadow:0 1px 2px rgba(14,26,43,.05)}.panel:hover{box-shadow:0 4px 18px rgba(14,26,43,.07)}
+.dx-tile{cursor:pointer}.dx-tile:hover,.process-card:hover{transform:translateY(-2px);box-shadow:0 8px 22px rgba(14,26,43,.12)}
+.pill{padding:5px 10px;font-size:10.5px;letter-spacing:.03em}
+.empty{font-size:13px;line-height:1.6}
+.modal{max-height:92vh}.modal-b{overflow:auto;scrollbar-width:thin}
+.modal-f{position:sticky;bottom:0;background:var(--paper);border-top:1px solid var(--line)}
+.modal-h h3{font-size:18px}
+*{scrollbar-width:thin;scrollbar-color:#c9c4b4 transparent}
+::-webkit-scrollbar{width:9px;height:9px}::-webkit-scrollbar-thumb{background:#cfc9b8;border-radius:6px}::-webkit-scrollbar-thumb:hover{background:#b3ac98}
+.nav{transition:background .18s,padding-left .18s,color .18s}.nav:hover{padding-left:16px}
+input[type=file]{font-size:12.5px}
+::placeholder{color:#8a8f99}
+@media (max-width:900px){.main{padding:0 16px 40px}.top{margin:0 -16px 20px;padding:16px}.cards,.dx-tiles,.grid2,.grid3{grid-template-columns:1fr 1fr!important}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+
+/* Post Comment */
+.pc-btn{display:inline-flex;align-items:center;gap:6px;border:1px solid #cfcab9;background:#fff;color:#16294a;border-radius:20px;padding:5px 12px;font-size:11.5px;font-weight:600}
+.pc-btn:hover{border-color:var(--brass);background:#faf5e8;box-shadow:0 2px 8px rgba(176,138,74,.2)}
+.pc-btn svg{flex:none}.pc-n{background:var(--brass);color:#fff;border-radius:10px;padding:0 6px;font-size:10px;line-height:16px;min-width:16px;text-align:center}
+.pc-modal{width:min(640px,94vw)}.pc-sub{font-size:12px;color:var(--muted);margin-top:2px}
+.pc-body{display:flex;flex-direction:column;gap:14px}
+.pc-thread{max-height:240px;overflow:auto;display:flex;flex-direction:column;gap:10px;padding:2px 4px 2px 0}
+.pc-empty{padding:18px;text-align:center;color:var(--muted);font-size:12.5px;border:1px dashed #cfc9b8;border-radius:8px}
+.pc-msg{background:#fff;border:1px solid var(--line);border-radius:10px 10px 10px 2px;padding:10px 12px;max-width:92%;align-self:flex-start;animation:pageIn .2s ease both}
+.pc-msg.own{background:#f3efe2;border-color:#e0d6b8;border-radius:10px 10px 2px 10px;align-self:flex-end}
+.pc-meta{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:11px;color:var(--muted);margin-bottom:5px}.pc-meta b{color:var(--ink);font-size:12px}
+.pc-txt{white-space:pre-wrap;word-break:break-word;font-size:13.5px;line-height:1.5}
+.pc-comp label{display:block;font-size:10px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;margin-bottom:6px}
+.pc-comp textarea{width:100%;min-height:96px;resize:vertical;padding:10px 12px;border:1px solid #cfc9b8;border-radius:8px;background:#fff;font-size:14px;line-height:1.5}
+.pc-row{display:flex;justify-content:space-between;font-size:11.5px;margin:5px 0 10px}
+.pc-drop{display:flex;gap:12px;align-items:center;border:1.5px dashed #c3bca8;border-radius:10px;padding:12px 14px;background:#fbf9f2;color:#16294a;cursor:pointer}
+.pc-drop span{display:block;font-size:11.5px;color:var(--muted);margin-top:2px}
+.pc-drop:hover,.pc-drop.over{border-color:var(--brass);background:#f7f0dc}.pc-drop.over{transform:scale(1.01)}
+.pc-chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.pc-chip{display:inline-flex;align-items:center;gap:8px;background:#fff;border:1px solid #d9d3c0;border-radius:20px;padding:4px 6px 4px 12px;font-size:12px;max-width:100%}
+.pc-chip .pc-fn{max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pc-chip i{font-style:normal;color:var(--muted);font-size:11px}
+.pc-chip button{border:0;background:#eee9d9;border-radius:50%;width:20px;height:20px;font-size:10px;line-height:20px;padding:0}.pc-chip button:hover{background:#e6c9c5;color:#8e342d}
 </style>
 <script>
 /* ===== Period filter: choose the month whose results the dashboards show ===== */
@@ -1133,5 +1229,11 @@ function perRender(){var b=document.getElementById("periodBar");if(!b)return;
  document.getElementById("perSel").onchange=function(){try{if(this.value)localStorage.setItem("ifc_period",this.value);else localStorage.removeItem("ifc_period")}catch(e){}renderAll();if(typeof renderAutoRuns==="function")renderAutoRuns()}}
 (function(){var rr=window.renderAutoRuns;if(typeof rr==="function")window.renderAutoRuns=async function(){var r=await rr.apply(this,arguments);try{perRender()}catch(e){}return r};})();
 (function(){var ra=window.renderAll;window.renderAll=function(){var r=ra.apply(this,arguments);try{perRender()}catch(e){}return r};try{perRender()}catch(e){}})();
+</script>
+<script>
+document.addEventListener("keydown",function(e){if(e.key!=="Escape")return;var m=[].slice.call(document.querySelectorAll(".modal-bg.show")).pop();if(!m)return;
+ var t=m.querySelector("textarea");if(t&&t.value.trim())return;var b=m.querySelector(".modal-h .icon");if(b)b.click();else m.classList.remove("show")});
+document.addEventListener("mousedown",function(e){var m=e.target;if(!m.classList||!m.classList.contains("modal-bg")||!m.classList.contains("show"))return;
+ if(m.querySelector("textarea,input[type=file]:not([hidden])"))return;var b=m.querySelector(".modal-h .icon");if(b)b.click();else m.classList.remove("show")});
 </script>
 </body></html>
