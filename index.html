@@ -238,6 +238,7 @@ localStorage.setItem("aglius_roles",JSON.stringify(NEW.concat(custom)));
 let po=getProcObjs();po.forEach(p=>{let ow=getOwners(p).map(r=>MAP[r]||r);p.owners=ow.filter((r,i)=>ow.indexOf(r)===i);delete p.owner});localStorage.setItem("aglius_processes",JSON.stringify(po));
 localStorage.removeItem("aglius_owner_role");
 localStorage.setItem("aglius_roles_v2","1");pushState()}catch(e){}}
+function roleQ(p){let n=ownerName();return n&&n!=="All"?p+"role="+encodeURIComponent(n):""}
 function ownerName(){let v=document.getElementById("ownerRole");return v?v.value:""}
 function isAllView(){return ownerScoped()&&ownerName()==="All"}
 function blockAll(){if(isAllView()){toast("Select a role to run controls");return true}return false}
@@ -328,7 +329,7 @@ function fbRows(){var out=[];vis().forEach(function(v){var c=v.__src||v,ps=arPer
 function ownerFeedbackPanel(){
  if(document.getElementById("role").value!=="Control Owner")return"";
  let l=fbRows(),need=l.filter(x=>x.need).length,pend=l.filter(x=>x.ap.status==="Pending Approval").length;
- return `<div class="panel ar-dash"><div class="ar-top"><h3>Approver Feedback</h3><span class="muted" style="font-size:12px">${need?`<b style="color:#8e342d">${need} need your response</b>`:"Nothing needs your response"}${pend?` · ${pend} awaiting approver`:""}</span></div>${l.length?`<div style="overflow:auto;max-height:420px"><table class="table"><tr><th>Control</th><th>Process</th><th>Period</th><th>Approver Status</th><th>Comment</th><th></th></tr>${l.map(x=>{let a=x.ap,pe=encodeURIComponent(x.p),n=String(a.note||"");return `<tr><td><b>${esc(x.c.id)}</b></td><td><span class="tag">${esc(x.c.process)}</span></td><td>${x.p?`<span class="tag" style="background:#efe9d8;color:#5a4a22">${esc(x.p)}</span>`:'<span class="muted">—</span>'}</td><td>${apvPill(a.status)}</td><td style="white-space:normal" title="${esc(n)}">${n?esc(n.slice(0,60))+(n.length>60?"…":""):"—"}</td><td style="white-space:nowrap">${x.latest?`<button class="btn ${x.need?"primary":"secondary"}" style="padding:4px 9px;font-size:11px" onclick="openResp(${x.i})">${canRespond(x.c)?"Respond":"View"}</button>`:`<button class="btn secondary" style="padding:4px 9px;font-size:11px" onclick="arView(${x.i},'${pe}')">Results</button>`}</td></tr>`}).join("")}</table></div>`:'<div class="empty">No approver feedback yet. Auto-approved runs and approver decisions for every process and period will appear here.</div>'}</div>`}
+ return `<div class="panel ar-dash"><div class="ar-top"><h3>Approver Feedback</h3><span class="muted" style="font-size:12px">${need?`<b style="color:#8e342d">${need} need your response</b>`:"Nothing needs your response"}${pend?` · ${pend} awaiting approver`:""}</span></div>${l.length?`<div style="overflow:auto;max-height:420px"><table class="table"><tr><th>Control</th><th>Process</th><th>Period</th><th>Approver Status</th><th>Comment</th><th></th></tr>${l.map(x=>{let a=x.ap,pe=encodeURIComponent(x.p),n=String(a.note||"");return `<tr><td><b>${esc(x.c.id)}</b></td><td><span class="tag">${esc(x.c.process)}</span></td><td>${x.p?`<span class="tag" style="background:#efe9d8;color:#5a4a22">${esc(x.p)}</span>`:'<span class="muted">—</span>'}</td><td>${apvPill(a.status)}</td><td style="white-space:normal" title="${esc(n)}">${n?esc(n.slice(0,60))+(n.length>60?"…":""):"—"}</td><td style="white-space:nowrap">${x.latest?`<button class="btn ${x.need?"primary":"secondary"}" style="padding:4px 9px;font-size:11px" onclick="openResp(${x.i},${canRespond(x.c)?"false":"true"})">${canRespond(x.c)?"Respond":"View"}</button>`:`<button class="btn secondary" style="padding:4px 9px;font-size:11px" onclick="arView(${x.i},'${pe}')">Results</button>`}</td></tr>`}).join("")}</table></div>`:'<div class="empty">No approver feedback yet. Auto-approved runs and approver decisions for every process and period will appear here.</div>'}</div>`}
 /* ===== DASHBOARDS (Owner / Approver / CXO) + Key Insights PDF ===== */
 function cState(c){let r=c.lastRun;if(c.status==="Passed")return"Passed";let clean=false;if(r){if(r.mode==="llm"){let o=(r.ai&&r.ai.overall_result)||"";clean=!r.exceptions&&!/FAIL/i.test(o)&&(r.total>0||/PASS/i.test(o))}else clean=r.exceptions===0&&r.total>0}if(c.status!=="Failed"&&clean)return"Passed";return r||c.status==="Failed"?"Failed":"Not Started"}
 function dashM(){let st={Passed:0,Failed:0,"Not Started":0};vis().forEach(c=>st[cState(c)]++);let ap=s=>vis().filter(c=>c.lastRun&&c.approval&&c.approval.status===s);
@@ -455,7 +456,7 @@ function arRow(c){let i=cix(c),a=c.autoRun,ap=c.approval,en=arErrN(c),need=!!(c.
 function arTable(list){let l=list.slice().sort((x,y)=>{let nx=!!(x.lastRun&&canRespond(x)&&x.approval.status!=="Resubmitted"),ny=!!(y.lastRun&&canRespond(y)&&y.approval.status!=="Resubmitted");if(nx!==ny)return nx?-1:1;return arTs(y.autoRun&&y.autoRun.at)-arTs(x.autoRun&&x.autoRun.at)});
  return `<div style="overflow-x:auto"><table class="table ar-t"><tr><th>Control</th><th>Last run</th><th>Result</th><th style="text-align:center">Exceptions</th><th>Approver status &amp; comment</th><th>Actions</th></tr>${l.map(arRow).join("")}</table></div>`}
 async function loadAuto(){let sub=document.getElementById("autoSub"),body=document.getElementById("autoBody");if(!sub||!body)return false;
- let j=null;try{let r=await fetch("/api/auto/status");if(r.ok)j=await r.json()}catch(e){}
+ let j=null;try{let r=await fetch("/api/auto/status"+roleQ("?"));if(r.ok)j=await r.json()}catch(e){}
  let C=arCounts();
  let wb=document.getElementById("autoCtl");if(wb)wb.innerHTML=arCtlHtml(j);
  let L=j&&j.last,trg=L&&L.trigger?String(L.trigger).replace(/^./,function(m){return m.toUpperCase()}):"";
@@ -504,8 +505,8 @@ function openAutoErrors(i,pe){var c=controls[i];if(!c)return;
  document.getElementById("procBody").innerHTML=top+info+'<h4 style="margin:14px 0 6px">Exceptions with reconciliation and reason ('+n+')</h4>'+body+
   '<h4 style="margin:16px 0 6px">Run errors</h4>'+(h.length?'<div style="overflow-x:auto"><table class="table"><tr><th>When</th><th>What happened</th></tr>'+h.map(function(x){return '<tr><td style="white-space:nowrap">'+esc(sdt(x.at))+'</td><td style="white-space:normal">'+esc(x.message)+'</td></tr>'}).join("")+'</table></div>':'<div class="empty">No run errors.</div>');
  document.getElementById("procBg").classList.add("show")}
-async function runAutoNow(force){if(blockAll())return;try{let r=await fetch("/api/auto/run"+(force?"?force=1":"?now=1")+"");let j=await r.json();if(!r.ok)throw new Error(j.error||"failed");toast(j.running?"An automated run is already in progress":"Testing every month folder found in OneDrive...")}catch(e){return toast("Could not start the automated run: "+e.message,true)}
- let n=0,t=setInterval(async()=>{n++;let running=await autoTick();if(!running||n>600){clearInterval(t);await pollSync();if(location.hash==="#/autoruns")renderAutoRuns();try{let st=await (await fetch("/api/auto/status")).json(),l=st.last||{},sm=l.summary||{};toast(l.error?"Run stopped: "+l.error:(sm.tested?sm.tested+" file(s) tested: "+sm.passed+" passed, "+sm.failed+" failed":"No files were found to test. Check that each process folder has Sample and Evidence files."),!!l.error)}catch(e){}}},3000);setTimeout(autoTick,800)}
+async function runAutoNow(force){if(blockAll())return;try{let r=await fetch("/api/auto/run"+(force?"?force=1":"?now=1")+roleQ("&"));let j=await r.json();if(!r.ok)throw new Error(j.error||"failed");toast(j.running?"An automated run is already in progress":"Testing every month folder found in OneDrive...")}catch(e){return toast("Could not start the automated run: "+e.message,true)}
+ let n=0,t=setInterval(async()=>{n++;let running=await autoTick();if(!running||n>600){clearInterval(t);await pollSync();if(location.hash==="#/autoruns")renderAutoRuns();try{let st=await (await fetch("/api/auto/status"+roleQ("?"))).json(),l=st.last||{},sm=l.summary||{};toast(l.error?"Run stopped: "+l.error:(sm.tested?sm.tested+" file(s) tested: "+sm.passed+" passed, "+sm.failed+" failed":"No files were found to test. Check that each process folder has Sample and Evidence files."),!!l.error)}catch(e){}}},3000);setTimeout(autoTick,800)}
 async function autoTick(){return location.hash==="#/autoruns"?await renderAutoRuns():await loadAuto()}
 let arProc="";
 function arMode(j){return j&&j.mode==="manual"?"manual":"auto"}
@@ -516,7 +517,7 @@ function runAutoConfirm(){if(blockAll())return;askBox("Run Auto-Test Now","Run t
 function arCtlHtml(j){let a=arMode(j)==="auto";
  return `<div class="ar-tgl" role="group" aria-label="Run mode"><span class="${a?"":"on"}" onclick="setMode('manual')">Manual</span><label class="ar-trk" title="Switch between Manual and Automatic"><input type="checkbox" ${a?"checked":""} onchange="setMode(this.checked?'auto':'manual')"><i></i></label><span class="${a?"on":""}" onclick="setMode('auto')">Automatic</span></div><button class="sbtn pri"${a?"":" disabled title=\"Switch to Automatic to use this\""} onclick="runAutoConfirm()">▶ Run Auto-Test Now</button>`}
 function arNote(j){return arMode(j)==="auto"?'<div class="ar-hint"><b>Automatic mode.</b> When a new period folder (for example a new month) is added to a process in OneDrive, it is tested by itself within about a minute. <b>Run Auto-Test Now</b> re-tests every period folder of every process.</div>':'<div class="ar-hint"><b>Manual mode.</b> Nothing runs by itself. You can upload files and test any control at any time with <b>Generate Flow</b> in the Control Library.</div>'}
-async function setMode(m){if(blockAll())return;try{let r=await fetch("/api/auto/mode?m="+m,{method:"POST"});let j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||"failed");toast(m==="auto"?"Automatic mode ON: new files are tested automatically":"Manual mode ON: automation is off")}catch(e){toast("Could not change the mode: "+e.message,true)}autoTick()}
+async function setMode(m){if(blockAll())return;try{let r=await fetch("/api/auto/mode?m="+m+roleQ("&"),{method:"POST"});let j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||"failed");toast(m==="auto"?"Automatic mode ON: new files are tested automatically":"Manual mode ON: automation is off")}catch(e){toast("Could not change the mode: "+e.message,true)}autoTick()}
 function arRunsHtml(){
  let ps=[...new Set(vis().filter(c=>c.testingPrompt&&c.process).map(c=>c.process))].sort(),rows=[];
  vis().forEach(c=>{if(!c.process||(arProc&&c.process!==arProc))return;(c.autoHistory||[]).forEach(h=>{if(h.result==="skipped"||h.result==="missing")return;rows.push({c,h,t:arTs(h.at)})})});
@@ -553,7 +554,7 @@ function arView(i,pe){var c=controls[i];if(!c)return;var p=decodeURIComponent(pe
  document.getElementById("procBg").classList.add("show")}
 function arSetPeriod(v){try{if(v)localStorage.setItem("ifc_period",v);else localStorage.removeItem("ifc_period")}catch(e){}renderAutoRuns()}
 async function renderAutoRuns(){let el=document.getElementById("autoruns");if(!el)return false;
- let j=null;try{let r=await fetch("/api/auto/status");if(r.ok)j=await r.json()}catch(e){}
+ let j=null;try{let r=await fetch("/api/auto/status"+roleQ("?"));if(r.ok)j=await r.json()}catch(e){}
  let el2=document.getElementById("autoruns");if(!el2||!el2.classList.contains("active")&&location.hash!=="#/autoruns")return !!(j&&j.running);
  let sel="";try{sel=localStorage.getItem("ifc_period")||""}catch(e){}
  let ps=allPeriods();if(sel&&ps.indexOf(sel)<0)ps.unshift(sel);
@@ -826,7 +827,11 @@ function fbCell(c){let a=c.approval;if(!c.lastRun)return '<td><span class="muted
  let n=String(a.note||"");return `<td style="min-width:170px">${apvPill(a.status)}${n?`<div class="muted" style="margin-top:4px;font-size:12px;white-space:normal">${esc(n.length>80?n.slice(0,80)+"…":n)}</div>`:""}<div class="muted" style="font-size:11px;margin-top:2px">${esc(a.by||"")} · ${esc(a.at||"")}</div><button class="btn ${canRespond(c)?"primary":"secondary"}" style="padding:4px 9px;font-size:11px;margin-top:6px" onclick="openResp(${cix(c)})">${canRespond(c)?"View comment & respond":"View comments"}</button></td>`}
 let respIdx=-1;
 function closeResp(){document.getElementById("respBg").classList.remove("show");respIdx=-1}
-function openResp(i){let c=controls[i];if(!c)return;respIdx=i;let can=canRespond(c);
+function commentsOnlyHtml(c){let l=c.approvalLog||[],a=c.approval||{};
+ if(l.length)return approvalLogHtml(c).replace("Approval History","Comment Details");
+ return `<h3 style="margin:0 0 8px">Comment Details</h3><table class="table"><tr><th>Status</th><th>By</th><th>Comment</th><th>Time</th></tr><tr><td>${apvPill(a.status)}</td><td>${esc(a.by)||"—"}</td><td style="white-space:normal">${esc(a.note)||"—"}</td><td>${esc(sdt(a.at))}</td></tr></table>`}
+function openResp(i,viewOnly){let c=controls[i];if(!c)return;respIdx=i;let can=canRespond(c);
+ if(viewOnly===true&&!can){document.getElementById("respTitle").textContent="Comment Details · "+c.id;document.getElementById("respSubmit").style.display="none";document.getElementById("respBody").innerHTML='<div id="respErr"></div>'+commentsOnlyHtml(c);document.getElementById("respBg").classList.add("show");return}
  document.getElementById("respTitle").textContent="Approver Feedback · "+c.id;
  document.getElementById("respSubmit").style.display=can?"":"none";
  let a=c.approval||{};
@@ -1053,7 +1058,7 @@ syncRole();showPage(curPage()||landing());
 function odConnect(){try{localStorage.setItem("ifc_ret_role",document.getElementById("role").value)}catch(e){}location.href="/api/ms/login"}
 (function(){var r=null;try{r=localStorage.getItem("ifc_ret_role");localStorage.removeItem("ifc_ret_role")}catch(e){}if(!r)return;var s=document.getElementById("role");if(![].some.call(s.options,function(o){return o.value===r}))return;s.value=r;renderAll();go(landing())})();
 async function odChip(){var c=document.getElementById("odChip");if(!c||!/^https?:/.test(location.protocol))return;
- try{var j=await(await fetch("/api/auto/status")).json();
+ try{var j=await(await fetch("/api/auto/status"+roleQ("?"))).json();
   c.innerHTML=!j.msConfigured?'<span style="color:#e08a82" title="Add MS_CLIENT_ID and MS_CLIENT_SECRET in Render">OneDrive: app not set up</span>'
    :j.msConnected?'<span style="color:#7fd1a8">&#9679; OneDrive connected</span>'
    :'<button class="sbBtn" style="width:100%" onclick="odConnect()">Connect OneDrive</button>'}catch(e){}}

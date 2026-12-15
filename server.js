@@ -455,6 +455,7 @@ async function runAutoAll(opts) {
     const pd = await processDirs(), ctx = { rootDirs: pd.dirs, prefix: pd.prefix, cache: {}, ran: 0 };
     for (const c of controls) {
       if (opts.only && c.id !== opts.only) continue;
+      if (opts.procs && !opts.procs.has(c.process)) continue; // role-wise: only processes owned by the selected Control Owner role
       if (!c.testingPrompt || !c.process) continue;
       try {
         const r = await autoOne(c, ctx, opts);
@@ -473,14 +474,23 @@ async function runAutoAll(opts) {
   autoRunning = false;
 }
 let _dailyDone = "";
-if (AUTO_DAILY_AT) setInterval(() => { const d = new Date(), hm = d.toISOString().slice(11, 16), day = d.toISOString().slice(0, 10); if (mode === "auto" && hm === AUTO_DAILY_AT && _dailyDone !== day) { _dailyDone = day; runAutoAll({ trigger: "daily timer" }).catch(() => {}); } }, 30000);
+if (AUTO_DAILY_AT) setInterval(() => { const d = new Date(), hm = d.toISOString().slice(11, 16), day = d.toISOString().slice(0, 10); if (hm === AUTO_DAILY_AT && _dailyDone !== day) { _dailyDone = day; const procs = autoProcs(); if (procs.size) runAutoAll({ trigger: "daily timer", procs }).catch(() => {}); } }, 30000);
 // Watcher: every AUTO_POLL_SECONDS (default 60) look for NEW sample files in OneDrive and test only those. Set to 0 to turn off.
 const AUTO_POLL_S = Number(process.env.AUTO_POLL_SECONDS || 60);
 const SETTINGS_FILE = process.env.AUTO_SETTINGS_FILE || path.join(__dirname, "auto_settings.json");
-let mode = process.env.AUTO_MODE === "manual" ? "manual" : "auto";   // "manual": all automation is off. "auto": folder is scanned and tested automatically.
-// The server always starts in Automatic mode (a saved Manual choice is no longer restored on restart).
-function setMode(m) { mode = m === "auto" ? "auto" : "manual"; try { fs.writeFileSync(SETTINGS_FILE, JSON.stringify({ mode })); } catch (e) {} }
-if (AUTO_POLL_S > 0) setInterval(() => { if (mode !== "auto" || autoRunning || !MS_ID || !MS_SECRET || !msRefresh || !API_KEY) return; runAutoAll({ trigger: "auto-watch" }).catch(() => {}); }, AUTO_POLL_S * 1000);
+// Run mode is kept PER Control Owner role. "manual": automation is off for that role. "auto": that role's processes are scanned and tested automatically.
+// The server always starts in Automatic mode for every role.
+const modes = {};
+const DEFAULT_MODE = process.env.AUTO_MODE === "manual" ? "manual" : "auto";
+function getMode(role) { return (role && modes[role]) || DEFAULT_MODE; }
+function setMode(role, m) { if (!role) return; modes[role] = m === "auto" ? "auto" : "manual"; try { fs.writeFileSync(SETTINGS_FILE, JSON.stringify({ modes })); } catch (e) {} }
+function procObjs() { try { const v = JSON.parse(state.aglius_processes || "[]"); return Array.isArray(v) ? v.map(x => typeof x === "string" ? { name: x } : x) : []; } catch (e) { return []; } }
+function procOwners(p) { return Array.isArray(p.owners) ? p.owners : (p.owner ? [p.owner] : []); }
+function ownedProcs(role) { return new Set(procObjs().filter(p => procOwners(p).includes(role)).map(p => p.name)); }
+function allRoles() { const r = new Set(); procObjs().forEach(p => procOwners(p).forEach(o => r.add(o))); return [...r]; }
+// Processes of every role that is currently in Automatic mode (used by the watcher and the daily timer).
+function autoProcs() { const out = new Set(); allRoles().forEach(r => { if (getMode(r) === "auto") ownedProcs(r).forEach(p => out.add(p)); }); return out; }
+if (AUTO_POLL_S > 0) setInterval(() => { if (autoRunning || !MS_ID || !MS_SECRET || !msRefresh || !API_KEY) return; const procs = autoProcs(); if (!procs.size) return; runAutoAll({ trigger: "auto-watch", procs }).catch(() => {}); }, AUTO_POLL_S * 1000);
 async function autoBrowse() {
   const root = await odList([]), tree = [];
   for (const d of root.filter(x => x.folder)) { const kids = await odList([d.name]); tree.push({ folder: d.name, children: kids.map(k => (k.folder ? "[folder] " : "") + k.name) }); }
@@ -538,9 +548,17 @@ const server = http.createServer(async (req, res) => {
     if (u.pathname === "/api/auto/run") { // scheduler / Run-now button
       const keyOk = AUTO_KEY && u.searchParams.get("key") === AUTO_KEY;
       if (!keyOk && !authOk(req)) return send(res, 401, { error: "Not allowed" });
-      if (mode !== "auto") return send(res, 409, { error: "Manual mode is on, so automatic testing is off. Switch to Automatic mode first." });
+      const role = u.searchParams.get("role") || "";
+      let procs;
+      if (keyOk && !role) procs = autoProcs(); // external scheduler: every role that is in Automatic mode, each only for its own processes
+      else {
+        if (!role || role === "All") return send(res, 400, { error: "Select a Control Owner role to run its processes." });
+        if (getMode(role) !== "auto") return send(res, 409, { error: "Manual mode is on for " + role + ", so automatic testing is off. Switch to Automatic mode first." });
+        procs = ownedProcs(role);
+      }
+      if (!procs.size) return send(res, 409, { error: "No processes are mapped to " + (role || "any role in Automatic mode") + "." });
       if (autoRunning) return send(res, 200, { started: false, running: true });
-      runAutoAll({ now: u.searchParams.get("now") === "1", force: u.searchParams.get("force") === "1", period: u.searchParams.get("period") || "", only: u.searchParams.get("control") || "", trigger: keyOk ? "scheduler" : "manual" }).catch(e => console.error(e));
+      runAutoAll({ procs, now: u.searchParams.get("now") === "1", force: u.searchParams.get("force") === "1", period: u.searchParams.get("period") || "", only: u.searchParams.get("control") || "", trigger: keyOk ? "scheduler" : "manual" }).catch(e => console.error(e));
       return send(res, 202, { started: true });
     }
     if (!authOk(req)) { res.writeHead(200, { "Content-Type": "text/html" }); return res.end(LOGIN); }
@@ -568,8 +586,8 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (u.pathname === "/api/auto/clearlog" && req.method === "POST") { autoLog = []; if (!autoRunning) autoLast = null; try { const cs = JSON.parse(state.aglius_controls || "[]"); cs.forEach(c => { ["lastRun", "approval", "approvalLog", "autoRun", "autoHistory", "periodRuns"].forEach(k => { delete c[k]; }); c.status = "Pending"; c.exceptions = 0; }); state.aglius_controls = JSON.stringify(cs); state.aglius_events = "[]"; persist(); } catch (e) {} try { fs.writeFileSync(AUTO_LOG_FILE, "[]"); } catch (e) {} return send(res, 200, { ok: true }); }
-    if (u.pathname === "/api/auto/mode" && req.method === "POST") { setMode(u.searchParams.get("m")); return send(res, 200, { ok: true, mode }); }
-    if (u.pathname === "/api/auto/status") return send(res, 200, { configured: true, msConfigured: !!(MS_ID && MS_SECRET), msConnected: !!msRefresh, msFolder: odRoot, ai: !!API_KEY, excel: !!XLSX, running: autoRunning, mode, last: autoLast, dailyAt: AUTO_DAILY_AT, log: autoLog.slice(-40).reverse() });
+    if (u.pathname === "/api/auto/mode" && req.method === "POST") { const role = u.searchParams.get("role") || ""; if (!role || role === "All") return send(res, 400, { error: "Select a Control Owner role first." }); setMode(role, u.searchParams.get("m")); return send(res, 200, { ok: true, role, mode: getMode(role) }); }
+    if (u.pathname === "/api/auto/status") return send(res, 200, { configured: true, msConfigured: !!(MS_ID && MS_SECRET), msConnected: !!msRefresh, msFolder: odRoot, ai: !!API_KEY, excel: !!XLSX, running: autoRunning, mode: getMode(u.searchParams.get("role") || ""), last: autoLast, dailyAt: AUTO_DAILY_AT, log: autoLog.slice(-40).reverse() });
     if (u.pathname === "/api/auto/browse") { try { return send(res, 200, await autoBrowse()); } catch (e) { return send(res, 200, { error: e.message }); } }
     // ---- RCM from OneDrive: newest Excel/CSV inside <IFC>/RCM, returned as rows (header first) ----
     if (u.pathname === "/api/rcm/onedrive") {
