@@ -276,16 +276,29 @@ async function autoOne(c, ctx, opts) {
   let base = [...ctx.prefix, folder.name], L = ctx.cache[folder.name];
   const cf = L.find(d => d.folder && nm(d.name) === nm(c.id));
   if (cf) { base = [...base, cf.name]; L = await odList(base); }
-  const R = await resolveFiles(base, L, opts.period || "", folder.name);
-  if (R.skipped) return { skipped: R.skipped };
+  // No month chosen -> test EVERY month folder found (oldest first, so the newest month ends up as the "latest" result).
+  const R0 = await resolveFiles(base, L, opts.period || "", folder.name, !opts.period);
+  if (R0.skipped) return { skipped: R0.skipped };
+  const Rs = R0.list || [R0], tot = { clean: true, exc: 0, n: 0, passedN: 0, failedN: 0 }, skips = [], errs = [];
+  for (const R of Rs) {
+    try {
+      const r = await autoPeriod(c, R, opts, ctx);
+      if (r.skipped) skips.push(r.skipped);
+      else { tot.n += r.n; tot.passedN += r.passedN; tot.failedN += r.failedN; tot.exc += r.exc; if (!r.clean) tot.clean = false; }
+    } catch (e) { e.message = "[" + (R.period || "-") + "] " + e.message; errs.push(e); }
+  }
+  if (!tot.n) { if (errs.length) throw errs[0]; return { skipped: skips[0] || "No new files since the last auto-run" }; }
+  if (errs.length) mutate(c.id, x => { errs.forEach(e => pushHist(x, { result: "error", message: e.message })); });   // some months worked, some failed
+  return tot;
+}
+async function autoPeriod(c, R, opts, ctx) {
   const key = R.period || "-", NONEW = "No new files since the last auto-run";
   if (!opts.force && (c.autoSigs || {})[key] === R.sig) return { skipped: NONEW };
   const lf = (c.autoFail || {})[key];
   if (!opts.force && !opts.now && typeof lf === "number" && Date.now() - lf < 10 * 60 * 1000) return { skipped: NONEW + " (the last attempt failed; it will retry after 10 minutes)" };
   if (!opts.force && ctx.ran >= 6) return { skipped: NONEW };   // max 6 AI runs per cycle (protects the free AI limit); the rest go next cycle
   ctx.ran++;
-  const whenTxt = x => new Date(Date.parse(x.lastModifiedDateTime) || Date.now()).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" });
-  try {
+    try {
     const inp = await loadInputs(R);
     const j = await runAI({ prompt: c.testingPrompt, control: c.raw || { "Control ID": c.id, Risk: c.risk }, sample: inp.sample, extraSamples: inp.extraSamples, evidence: inp.evidence });
     const evNames = R.evid.map(x => x.name), names = [R.samples[0].name, ...evNames], period = R.period;
@@ -296,6 +309,7 @@ async function autoOne(c, ctx, opts) {
       x.lastRun = run; x.status = clean ? "Passed" : "Pending Approval"; x.exceptions = exc;
       x.approval = clean ? { status: "Auto-Approved", note: "100% match - no exceptions found. Approver review not required.", by: "System (auto-run)", at: nowTxt() } : { status: "Pending Approval", note: "", by: "", at: nowTxt() };
       (x.approvalLog = x.approvalLog || []).push({ ...x.approval, note: clean ? x.approval.note : "Automated run from OneDrive submitted for approval (" + R.samples[0].name + ")" });
+      if (x.periodRuns) delete x.periodRuns["Period"];
       snapPeriod(x, period);
       x.autoRun = { at: nowTxt(), ok: true, result: clean ? "passed" : "failed", message: (period ? "[" + period + "] " : "") + "Sample " + R.samples[0].name + " tested with " + evNames.length + " evidence file(s) from " + R.where + ": " + (clean ? "Passed - 100% match (auto-approved)" : "Failed - " + exc + " exception(s), sent to approver") + (R.guessed ? ". Note: no file named 'Sample' was found, so " + R.samples[0].name + " was used as the sample" : "") + (inp.ignored.length ? ". Ignored unsupported file(s): " + inp.ignored.join(", ") : ""), files: names, exceptions: exc };
       pushHist(x, { result: x.autoRun.result, message: x.autoRun.message, files: names, exceptions: exc, routed: clean ? "Auto-approved (skipped approver)" : "Sent to Control Approver" });
@@ -338,7 +352,8 @@ async function processBase(process) { // opens the process folder; returns its f
   const pd = await processDirs(), pf = findProcFolder(pd.dirs, process);
   if (!pf) throw new Error("No folder for process '" + process + "' in OneDrive. Expected: Internal Financial Controls / Processes / " + process + " / <Month Year> / Sample and Evidence (looked in " + odRoot + (pd.prefix.length ? "/" + pd.prefix.join("/") : "") + ").");
   const L = await odList([...pd.prefix, pf.name]);
-  return { pf, prefix: pd.prefix, L, periods: hasSampleEvidence(L) ? [] : periodsOf(L) };
+  const wrap = !hasSampleEvidence(L) && L.find(isPeriodWrap);
+  return { pf, prefix: pd.prefix, L, periods: hasSampleEvidence(L) ? [] : periodsOf(wrap ? await odList([...pd.prefix, pf.name, wrap.name]) : L) };
 }
 // ---- Find the files of one run: everything inside <process>/<Month Year>/ (any sub-folder, e.g. "Sample and Evidence") ----
 const tempF = n => /^(~\$|\.)/.test(String(n));
@@ -368,7 +383,10 @@ function classifyFiles(files) {
   for (const f of rest) if (!used.has(f.it.id)) { if (okEvF(f.it.name)) evid.push(f); else ignored.push(f.it.name); }
   return { samples: samples.slice(0, 5).map(f => f.it), evid: evid.slice(0, 20).map(f => f.it), ignored, guessed };
 }
-async function resolveFiles(base, L, want, label) {
+const isPeriodWrap = x => x.folder && /^periods?$/i.test(String(x.name).trim());
+async function resolveFiles(base, L, want, label, multi) {
+  const wrap = !hasSampleEvidence(L) && L.find(isPeriodWrap);   // layout: <process>/Period/<Month Year>/...  -> the month folders are INSIDE "Period"
+  if (wrap) { base = [...base, wrap.name]; L = await odList(base); }
   let periods = hasSampleEvidence(L) ? [] : periodsOf(L);
   const parsed = periods.filter(p => p.key > 0); if (parsed.length) periods = parsed;
   const tryBase = async (parts, period) => {
@@ -387,6 +405,11 @@ async function resolveFiles(base, L, want, label) {
     const ch = periods.find(x => x.name === want || nm(x.name) === nm(want));
     if (!ch) return { skipped: "Period '" + want + "' was not found inside '" + label + "'. Available: " + periods.map(x => x.name).join(", ") };
     const r = await tryBase([...base, ch.name], ch.name); return r.ok || { skipped: "[" + ch.name + "] " + label + ": " + r.fail };
+  }
+  if (multi) {   // run every month folder that has a sample + evidence (max 12, oldest first)
+    const list = [], why2 = [];
+    for (const p of periods.slice(0, 12).reverse()) { const r = await tryBase([...base, p.name], p.name); if (r.ok) list.push(r.ok); else why2.push(p.name + ": " + r.fail); }
+    return list.length ? { list } : { skipped: "No month folder under '" + label + "' has usable files. Checked " + why2.join(" | ") };
   }
   const why = [];   // no month chosen: newest month that really has a sample and evidence (empty folders are skipped)
   for (const p of periods.slice(0, 6)) { const r = await tryBase([...base, p.name], p.name); if (r.ok) return r.ok; why.push(p.name + ": " + r.fail); }
@@ -438,7 +461,7 @@ async function runAutoAll(opts) {
           mutate(c.id, x => { if (same && x.autoRun && x.autoRun.result) x.autoRun.checkedAt = nowTxt(); else { x.autoRun = { at: nowTxt(), ok: null, result: "skipped", message: r.skipped }; pushHist(x, { result: "skipped", message: r.skipped }); } });
           logAuto(c.id, "skipped", r.skipped);
         }
-        else { sum.tested += r.n; sum.passed += r.passedN; sum.failed += r.failedN; logAuto(c.id, r.clean ? "passed" : "failed", r.n + " new file(s) tested. Latest: " + (r.clean ? "100% match, auto-approved" : r.exc + " exception(s), sent to approver")); }
+        else { sum.tested += r.n; sum.passed += r.passedN; sum.failed += r.failedN; logAuto(c.id, r.clean ? "passed" : "failed", r.n + " period(s) tested. Overall: " + (r.clean ? "100% match, auto-approved" : r.exc + " exception(s), sent to approver")); }
       } catch (e) { sum.errors++; if (c.autoRun && c.autoRun.result === "error" && c.autoRun.message === e.message) { mutate(c.id, x => { x.autoRun.checkedAt = nowTxt(); }); continue; } mutate(c.id, x => { x.autoRun = { at: nowTxt(), ok: false, result: "error", message: e.message }; pushHist(x, { result: "error", message: e.message }); }); logAuto(c.id, "error", e.message); }
     }
     autoLast = (opts.trigger === "auto-watch" && !sum.tested && !sum.errors && prevLast) ? prevLast : { ...autoLast, running: false, finishedAt: nowTxt(), summary: sum };
