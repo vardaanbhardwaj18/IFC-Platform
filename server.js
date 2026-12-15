@@ -248,7 +248,7 @@ function mergeServerOwned(oldState, incoming) {
     nc.forEach(n => {
       const o = oc.find(x => x.id === n.id); if (!o) return;
       if (o.periodRuns) { n.periodRuns = n.periodRuns || {}; Object.keys(o.periodRuns).forEach(p => { const a = o.periodRuns[p], b = n.periodRuns[p]; if (!b || ts(a.at) > ts(b.at)) n.periodRuns[p] = a; }); }
-      if (o.autoDone) n.autoDone = o.autoDone; if (o.autoFail) n.autoFail = o.autoFail; if (o.autoSig && !n.autoSig) n.autoSig = o.autoSig;
+      if (o.autoPeriodIssues !== undefined) n.autoPeriodIssues = o.autoPeriodIssues; if (o.autoDone) n.autoDone = o.autoDone; if (o.autoFail) n.autoFail = o.autoFail; if (o.autoSig && !n.autoSig) n.autoSig = o.autoSig;
       if (o.autoRun && (!n.autoRun || ts(o.autoRun.at) > ts(n.autoRun.at))) ["autoRun", "autoHistory", "lastRun", "approval", "approvalLog", "status", "exceptions"].forEach(k => { if (o[k] !== undefined) n[k] = o[k]; });
     });
     incoming.aglius_controls = JSON.stringify(nc);
@@ -279,14 +279,16 @@ async function autoOne(c, ctx, opts) {
   // No month chosen -> test EVERY month folder found (oldest first, so the newest month ends up as the "latest" result).
   const R0 = await resolveFiles(base, L, opts.period || "", folder.name, !opts.period);
   if (R0.skipped) return { skipped: R0.skipped };
-  const Rs = R0.list || [R0], tot = { clean: true, exc: 0, n: 0, passedN: 0, failedN: 0 }, skips = [], errs = [];
+  const Rs = R0.list || [R0], tot = { clean: true, exc: 0, n: 0, passedN: 0, failedN: 0 }, skips = [], errs = [], issues = {};
+  (R0.notes || []).forEach(n => { issues[n.period] = n.msg; });
   for (const R of Rs) {
     try {
       const r = await autoPeriod(c, R, opts, ctx);
       if (r.skipped) skips.push(r.skipped);
       else { tot.n += r.n; tot.passedN += r.passedN; tot.failedN += r.failedN; tot.exc += r.exc; if (!r.clean) tot.clean = false; }
-    } catch (e) { e.message = "[" + (R.period || "-") + "] " + e.message; errs.push(e); }
+    } catch (e) { e.message = "[" + (R.period || "-") + "] " + e.message; errs.push(e); issues[R.period || "-"] = e.message; }
   }
+  mutate(c.id, x => { x.autoPeriodIssues = x.autoPeriodIssues || {}; Object.keys(issues).forEach(k => { x.autoPeriodIssues[k] = issues[k]; }); });
   if (!tot.n) { if (errs.length) throw errs[0]; return { skipped: skips[0] || "No new files since the last auto-run" }; }
   if (errs.length) mutate(c.id, x => { errs.forEach(e => pushHist(x, { result: "error", message: e.message })); });   // some months worked, some failed
   return tot;
@@ -296,7 +298,7 @@ async function autoPeriod(c, R, opts, ctx) {
   if (!opts.force && (c.autoSigs || {})[key] === R.sig) return { skipped: NONEW };
   const lf = (c.autoFail || {})[key];
   if (!opts.force && !opts.now && typeof lf === "number" && Date.now() - lf < 10 * 60 * 1000) return { skipped: NONEW + " (the last attempt failed; it will retry after 10 minutes)" };
-  if (!opts.force && ctx.ran >= 6) return { skipped: NONEW };   // max 6 AI runs per cycle (protects the free AI limit); the rest go next cycle
+  if (!opts.force && ctx.ran >= (opts.now ? 100 : 6)) return { skipped: NONEW };   // max 6 AI runs per cycle (protects the free AI limit); the rest go next cycle
   ctx.ran++;
     try {
     const inp = await loadInputs(R);
@@ -305,7 +307,7 @@ async function autoPeriod(c, R, opts, ctx) {
     const run = { at: nowTxt(), mode: "llm", model: MODEL, prompt: c.testingPrompt, sampleName: inp.sample.name, evidenceNames: evNames, ai: j, total: (j.records || []).length, matched: 0, exceptions: (j.exceptions || []).length, rows: [], auto: true, source: "OneDrive", period: period || "" };
     const clean = isCleanRun(run), exc = clean ? 0 : excCount(run);
     mutate(c.id, (x, events) => {
-      (x.autoSigs = x.autoSigs || {})[key] = R.sig; if (x.autoFail) delete x.autoFail[key];
+      (x.autoSigs = x.autoSigs || {})[key] = R.sig; if (x.autoFail) delete x.autoFail[key]; if (x.autoPeriodIssues) delete x.autoPeriodIssues[key];
       x.lastRun = run; x.status = clean ? "Passed" : "Pending Approval"; x.exceptions = exc;
       x.approval = clean ? { status: "Auto-Approved", note: "100% match - no exceptions found. Approver review not required.", by: "System (auto-run)", at: nowTxt() } : { status: "Pending Approval", note: "", by: "", at: nowTxt() };
       (x.approvalLog = x.approvalLog || []).push({ ...x.approval, note: clean ? x.approval.note : "Automated run from OneDrive submitted for approval (" + R.samples[0].name + ")" });
@@ -406,10 +408,11 @@ async function resolveFiles(base, L, want, label, multi) {
     if (!ch) return { skipped: "Period '" + want + "' was not found inside '" + label + "'. Available: " + periods.map(x => x.name).join(", ") };
     const r = await tryBase([...base, ch.name], ch.name); return r.ok || { skipped: "[" + ch.name + "] " + label + ": " + r.fail };
   }
-  if (multi) {   // run every month folder that has a sample + evidence (max 12, oldest first)
+  if (multi) {   // run every month folder that has a sample + evidence (max 36, oldest first)
     const list = [], why2 = [];
-    for (const p of periods.slice(0, 12).reverse()) { const r = await tryBase([...base, p.name], p.name); if (r.ok) list.push(r.ok); else why2.push(p.name + ": " + r.fail); }
-    return list.length ? { list } : { skipped: "No month folder under '" + label + "' has usable files. Checked " + why2.join(" | ") };
+    const notes = [];
+    for (const p of periods.slice(0, 36).reverse()) { const r = await tryBase([...base, p.name], p.name); if (r.ok) list.push(r.ok); else { why2.push(p.name + ": " + r.fail); notes.push({ period: p.name, msg: "[" + p.name + "] " + label + ": " + r.fail }); } }
+    return list.length ? { list, notes } : { skipped: "No month folder under '" + label + "' has usable files. Checked " + why2.join(" | ") };
   }
   const why = [];   // no month chosen: newest month that really has a sample and evidence (empty folders are skipped)
   for (const p of periods.slice(0, 6)) { const r = await tryBase([...base, p.name], p.name); if (r.ok) return r.ok; why.push(p.name + ": " + r.fail); }
