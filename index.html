@@ -241,7 +241,7 @@ function fillOwnerSelect(){let o=document.getElementById("ownerRole");if(!o)retu
 function ownerScoped(){return document.getElementById("role").value==="Control Owner"}
 function getOwners(p){return Array.isArray(p.owners)?p.owners:(p.owner?[p.owner]:[])}
 function ownerProcs(){let o=ownerName();if(o==="All")return getProcObjs().map(p=>p.name);return getProcObjs().filter(p=>getOwners(p).includes(o)).map(p=>p.name)}
-function curPeriod(){try{return localStorage.getItem("ifc_period")||""}catch(e){return ""}}
+function curPeriod(){try{if(document.getElementById("role").value!=="Control Owner")return "";return localStorage.getItem("ifc_period")||""}catch(e){return ""}}
 function monthLabel(d){return["January","February","March","April","May","June","July","August","September","October","November","December"][d.getMonth()]+" "+d.getFullYear()}
 function periodKey(n){var s=String(n||"").toLowerCase(),M=["jan","feb","mar","apr","may","jun","jul","aug","sep","oct","nov","dec"],mo=0,yr=0,m;
  if((m=/(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*[\s_\-.,']*((?:19|20)?\d{2})/.exec(s))){mo=M.indexOf(m[1])+1;yr=+m[2]}
@@ -746,7 +746,7 @@ function fillCtl(k){
  let pages=Math.max(1,Math.ceil(list.length/CTL_PAGE));if(st.page>pages)st.page=pages;
  let rows=list.slice((st.page-1)*CTL_PAGE,st.page*CTL_PAGE);
  document.getElementById(k+"Cnt").textContent=list.length+" controls";
- document.getElementById(k+"Body").innerHTML=`<table class="table"><tr><th>Linked Process</th>${cols.map(x=>`<th>${esc(x)}</th>`).join("")}<th>Period</th><th></th></tr>${rows.map(c=>{let r=rawOf(c);return `<tr${k==="admin"?` data-ci="${cix(c)}" class="clickable" title="Click to open this control"`:""}><td><span class="tag">${esc(c.process)}</span></td>${cols.map(x=>`<td>${k==="admin"?longCell(r[x],cix(c)):(esc(r[x])||"—")}</td>`).join("")}<td>${perTag(c)}</td><td style="white-space:nowrap"><button class="icon" title="View" onclick="viewControl('${esc(c.id)}')">👁</button>${k==="admin"?`<button class="btn secondary" style="padding:4px 9px;font-size:11px" onclick="manageControl(${cix(c)})">Manage</button>`:`<button class="btn primary" style="padding:4px 9px;font-size:11px" onclick="openFlow(${cix(c)})">Generate Flow</button>${c.lastRun?`<button class="icon" title="Last result" onclick="openFlow(${cix(c)},true)">📊</button>`:""}`}<button class="icon" title="Delete" onclick="deleteControl('${esc(c.id)}')">🗑</button></td></tr>`}).join("")||`<tr><td colspan="${cols.length+3}" class="empty">No vis() found. Upload an RCM to add vis().</td></tr>`}</table><div class="pager"><b>${list.length} vis()</b><button onclick="ctlPage('${k}',${st.page-1})">‹</button>${Array.from({length:pages},(_,i)=>`<button class="${i+1===st.page?"cur":""}" onclick="ctlPage('${k}',${i+1})">${i+1}</button>`).join("")}<button onclick="ctlPage('${k}',${st.page+1})">›</button></div>`;
+ document.getElementById(k+"Body").innerHTML=`<table class="table"><tr><th>Linked Process</th>${cols.map(x=>`<th>${esc(x)}</th>`).join("")}${k==="admin"?"":"<th>Period</th>"}<th></th></tr>${rows.map(c=>{let r=rawOf(c);return `<tr${k==="admin"?` data-ci="${cix(c)}" class="clickable" title="Click to open this control"`:""}><td><span class="tag">${esc(c.process)}</span></td>${cols.map(x=>`<td>${k==="admin"?longCell(r[x],cix(c)):(esc(r[x])||"—")}</td>`).join("")}${k==="admin"?"":`<td>${perTag(c)}</td>`}<td style="white-space:nowrap"><button class="icon" title="View" onclick="viewControl('${esc(c.id)}')">👁</button>${k==="admin"?`<button class="btn secondary" style="padding:4px 9px;font-size:11px" onclick="manageControl(${cix(c)})">Manage</button>`:`<button class="btn primary" style="padding:4px 9px;font-size:11px" onclick="openFlow(${cix(c)})">Generate Flow</button>${c.lastRun?`<button class="icon" title="Last result" onclick="openFlow(${cix(c)},true)">📊</button>`:""}`}<button class="icon" title="Delete" onclick="deleteControl('${esc(c.id)}')">🗑</button></td></tr>`}).join("")||`<tr><td colspan="${cols.length+(k==="admin"?2:3)}" class="empty">No vis() found. Upload an RCM to add vis().</td></tr>`}</table><div class="pager"><b>${list.length} vis()</b><button onclick="ctlPage('${k}',${st.page-1})">‹</button>${Array.from({length:pages},(_,i)=>`<button class="${i+1===st.page?"cur":""}" onclick="ctlPage('${k}',${i+1})">${i+1}</button>`).join("")}<button onclick="ctlPage('${k}',${st.page+1})">›</button></div>`;
 }
 function ctlPage(k,n){ctlState[k].page=Math.max(1,n);fillCtl(k)}
 function viewControl(id){let c=controls.find(x=>x.id===id);if(!c)return;alert("Linked Process: "+c.process+"\n"+Object.entries(rawOf(c)).map(x=>x[0]+": "+(x[1]||"—")).join("\n"))}
@@ -921,48 +921,8 @@ function manageControl(i){
  document.getElementById("modalTitle").textContent="Manage Control · "+c.id;
  document.getElementById("modalBody").innerHTML=ro("Linked Process",c.process)+ro("Control ID",c.id)+ro("Entity",iEnt>=0?r[keys[iEnt]]:c.entity)+ro("Process",iProc>=0?r[keys[iProc]]:c.process)+
   (iRisk>=0?`<div class="fld"><label>${esc(keys[iRisk])}</label><textarea data-k="${iRisk}">${esc(riskV)}</textarea></div>`:`<div class="fld"><label>Risk</label><textarea disabled>${esc(riskV)}</textarea></div>`)+
-  `<div class="fld"><label>Testing Prompt</label><textarea id="testingPrompt" style="min-height:160px" placeholder="Enter the testing prompt for this control">${esc(c.testingPrompt||"")}</textarea></div>`+
-  `<div class="fld"><label>Test this prompt with files from OneDrive</label><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><select id="tpPeriod" style="padding:8px 10px;border:1px solid #d9d4c4;border-radius:4px;background:#fff;font-size:13px;min-width:210px"><option value="">Finding periods…</option></select><button class="btn secondary" id="tpBtn" onclick="runPromptTest()">Test prompt</button></div><div id="tpPath" style="font-size:11px;color:#6b7280;margin-top:6px;line-height:1.5">Internal Financial Controls › Processes › ${esc(c.process)} › Period › Sample / Evidence. The Sample and Evidence files are picked automatically.</div><div id="tpOut"></div></div>`;
- let _m=document.querySelector("#modalBg .modal");if(_m)_m.style.width="min(980px,96vw)";
- document.getElementById("modalBg").classList.add("show");loadPeriods(c.process);
-}
-function loadPeriods(proc){
- fetch("/api/test/periods?process="+encodeURIComponent(proc)).then(r=>r.json()).then(j=>{
-  let sel=document.getElementById("tpPeriod");if(!sel)return;
-  if(j.error){sel.innerHTML='<option value="">Latest period</option>';let o=document.getElementById("tpOut");if(o)o.innerHTML='<div style="margin-top:8px;font-size:12px;color:#b2433b">'+esc(j.error)+'</div>';return}
-  sel.innerHTML=(j.periods&&j.periods.length?'<option value="">Latest ('+esc(j.latest)+')</option>'+j.periods.map(p=>'<option value="'+esc(p)+'">'+esc(p)+'</option>').join(""):'<option value="">Folder has no period sub-folders</option>');
- }).catch(()=>{let sel=document.getElementById("tpPeriod");if(sel)sel.innerHTML='<option value="">Latest period</option>'});
-}
-async function runPromptTest(){
- let c=controls[managing];if(!c)return;
- let prompt=document.getElementById("testingPrompt").value.trim(),out=document.getElementById("tpOut"),btn=document.getElementById("tpBtn");
- if(!prompt){out.innerHTML='<div style="margin-top:8px;font-size:12px;color:#b2433b">Write the testing prompt above first.</div>';return}
- btn.disabled=true;btn.textContent="Testing…";
- out.innerHTML='<div style="margin-top:10px;font-size:12.5px;color:#6b7280">Reading the Sample and Evidence folders from OneDrive and reconciling them. This can take a minute…</div>';
- try{
-  let r=await fetch("/api/test/run",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({process:c.process,controlId:c.id,control:c.raw||{"Control ID":c.id,Risk:c.risk},prompt,period:document.getElementById("tpPeriod").value})});
-  let j=await r.json();if(j.error)throw new Error(j.error);
-  tpLast=j;out.innerHTML=tpResult(j);
- }catch(e){out.innerHTML='<div style="margin-top:10px;padding:10px 12px;border-left:4px solid #b2433b;background:#fbf1ef;font-size:12.5px">'+esc(e.message)+'</div>'}
- btn.disabled=false;btn.textContent="Test prompt";
-}
-var tpLast=null;
-function saveTestResult(){let c=controls[managing],j=tpLast;if(!c||!j||!j.ai)return;
- let np=document.getElementById("testingPrompt").value.trim();if(np&&np!==(c.testingPrompt||""))c.testingPrompt=np;
- let a=j.ai,res={at:new Date().toLocaleString(),mode:"llm",model:window.AI_MODEL||"",prompt:c.testingPrompt||np,sampleName:(j.sampleFiles||[]).join(", "),evidenceNames:j.evidenceFiles||[],ai:a,total:(a.records||[]).length,matched:0,exceptions:(a.exceptions||[]).length,rows:[],period:j.period||monthLabel(new Date()),auto:true,source:"OneDrive"};
- let clean=isCleanRun(res);c.lastRun=res;c.status=clean?"Passed":"Pending Approval";c.exceptions=clean?0:excCount(res);
- c.approval=clean?{status:"Auto-Approved",note:"100% match - no exceptions found. Approver review not required.",by:"System",at:new Date().toLocaleString()}:{status:"Pending Approval",note:"",by:"",at:new Date().toLocaleString()};
- (c.approvalLog=c.approvalLog||[]).push({...c.approval,note:clean?c.approval.note:"Tested from Manage Control ("+res.period+") and submitted for approval"});
- addEvent(c.id,"Prompt test saved for "+res.period+": "+(clean?"PASSED, 100% match, auto-approved":"FAILED, "+c.exceptions+" exception(s), sent to approver"));
- closeModal();renderAll();toast("Result saved for "+res.period)}
-function tpResult(j){
- let a=j.ai||{},cols=a.columns||[],recs=a.records||[],ex=recs.filter(x=>/^y/i.test(String(x.Exception||""))).length,bad=/FAIL/i.test(String(a.overall_result||""))||ex>0,col=bad?"#b2433b":"#2c7a58";
- return '<div style="margin-top:12px;border:1px solid var(--line);border-left:5px solid '+col+';padding:12px 14px">'+
-  '<div style="font-weight:700;color:'+col+';font-size:14px">'+esc(a.overall_result||(bad?"FAILED":"PASSED"))+' · '+recs.length+' record(s) · '+ex+' exception(s)</div>'+
-  '<div style="font-size:11.5px;color:#6b7280;margin:6px 0 8px;line-height:1.6">Period: <b>'+esc(j.period||"—")+'</b> · Sample: '+esc((j.sampleFiles||[]).join(", "))+' · Evidence: '+esc((j.evidenceFiles||[]).join(", "))+(j.ignored&&j.ignored.length?' · Ignored: '+esc(j.ignored.join(", ")):"")+'</div>'+
-  '<div style="font-size:13px;line-height:1.55;margin-bottom:10px">'+esc(a.summary||"")+'</div>'+
-  (recs.length?'<div style="overflow:auto;max-height:300px"><table class="table"><tr>'+cols.map(x=>'<th>'+esc(x)+'</th>').join("")+'</tr>'+recs.slice(0,200).map(r=>'<tr>'+cols.map(x=>'<td style="white-space:pre-wrap">'+esc(r[x])+'</td>').join("")+'</tr>').join("")+'</table></div>':"")+
-  '<div style="font-size:11px;color:#6b7280;margin-top:8px">Testing only until you save it. Saving puts this result on the dashboards under the period <b>'+esc(j.period||monthLabel(new Date()))+'</b>.</div><div style="margin-top:8px"><button class="btn primary" onclick="saveTestResult()">Save result for '+esc(j.period||monthLabel(new Date()))+'</button></div></div>';
+  `<div class="fld"><label>Testing Prompt</label><textarea id="testingPrompt" style="min-height:160px" placeholder="Enter the testing prompt for this control">${esc(c.testingPrompt||"")}</textarea></div>`;
+ document.getElementById("modalBg").classList.add("show");
 }
 function closeModal(){document.getElementById("modalBg").classList.remove("show");managing=-1}
 function saveManage(){
@@ -1093,9 +1053,13 @@ function entRender(){var b=document.getElementById("entBox"),s=document.getEleme
 </style>
 <script>
 /* ===== Period filter: choose the month whose results the dashboards show ===== */
-function perRender(){var b=document.getElementById("periodBar");if(!b)return;var ps=allPeriods(),cur=curPeriod();
+function perRender(){var b=document.getElementById("periodBar");if(!b)return;
+ if(document.getElementById("role").value!=="Control Owner"){b.style.display="none";b.innerHTML="";return}
+ b.style.display="flex";var ps=allPeriods(),cur=curPeriod();
  if(cur&&ps.indexOf(cur)<0)ps.unshift(cur);
- b.innerHTML='<span class="pl">PERIOD</span><select id="perSel"><option value="">All periods \u2014 latest result of each control</option>'+ps.map(function(p){return '<option value="'+esc(p)+'"'+(p===cur?" selected":"")+'>'+esc(p)+'</option>'}).join("")+'</select><span class="pn">'+(cur?'Showing results for <b>'+esc(cur)+'</b> only. Controls not run for this period show as Pending.':(ps.length?'Showing the latest result of each control. The period of every result is shown beside it.':'No runs yet. Each run is saved under the period (month) it was tested for.'))+'</span>';
+ var used={};vis().forEach(function(c){var p=c.lastRun&&c.lastRun.period;if(p)used[p]=1});var ul=Object.keys(used);
+ var note=cur?'Showing results for <b>'+esc(cur)+'</b> only. Controls not run for this period show as Pending.':(ul.length===1?'Showing the latest results, all from <b>'+esc(ul[0])+'</b>.':(ul.length?'Showing the latest result of each control (runs from '+ul.map(esc).join(", ")+'). Pick a month to see only that month.':'No runs yet. Each run is saved under the month it was tested for.'));
+ b.innerHTML='<span class="pl">PERIOD</span><select id="perSel"><option value="">All periods \u2014 latest result of each control</option>'+ps.map(function(p){return '<option value="'+esc(p)+'"'+(p===cur?" selected":"")+'>'+esc(p)+'</option>'}).join("")+'</select><span class="pn">'+note+'</span>';
  document.getElementById("perSel").onchange=function(){try{if(this.value)localStorage.setItem("ifc_period",this.value);else localStorage.removeItem("ifc_period")}catch(e){}renderAll()}}
 (function(){var ra=window.renderAll;window.renderAll=function(){var r=ra.apply(this,arguments);try{perRender()}catch(e){}return r};try{perRender()}catch(e){}})();
 </script>
