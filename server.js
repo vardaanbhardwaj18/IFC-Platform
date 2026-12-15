@@ -139,7 +139,7 @@ const GRAPH = process.env.MS_GRAPH_BASE || "https://graph.microsoft.com/v1.0";
 const MS_SCOPE = "offline_access Files.Read.All";
 const MS_TOKEN_FILE = process.env.MS_TOKEN_FILE || path.join(__dirname, "ms_token.json");
 // where the IFC folder is inside OneDrive. By default tries Documents/IFC and then IFC. Set ONEDRIVE_PATH to force one.
-const ROOT_PATHS = process.env.ONEDRIVE_PATH ? [process.env.ONEDRIVE_PATH.replace(/^\/+|\/+$/g, "")] : ["Documents/IFC", "IFC"];
+const ROOT_PATHS = process.env.ONEDRIVE_PATH ? [process.env.ONEDRIVE_PATH.replace(/^\/+|\/+$/g, "")] : ["Documents/Internal Financial Controls", "Internal Financial Controls", "Documents/IFC", "IFC"];
 let msRefresh = process.env.MS_REFRESH_TOKEN || "";   // optional: paste the token here (Render > Environment) so it survives restarts
 try { const t = JSON.parse(fs.readFileSync(MS_TOKEN_FILE, "utf8")); if (t && t.refresh) msRefresh = t.refresh; } catch (e) {}
 let msAccess = { token: "", exp: 0 }, odRoot = null;
@@ -247,6 +247,7 @@ function mergeServerOwned(oldState, incoming) {
     const ts = s => { const m = /(\d+)\/(\d+)\/(\d+),?\s*(\d+):(\d+):(\d+)\s*(am|pm)?/i.exec(String(s || "")); if (!m) return 0; let h = +m[4] % 12; if (/pm/i.test(m[7] || "")) h += 12; return new Date(+m[3], +m[2] - 1, +m[1], h, +m[5], +m[6]).getTime(); };
     nc.forEach(n => {
       const o = oc.find(x => x.id === n.id); if (!o) return;
+      if (o.periodRuns) { n.periodRuns = n.periodRuns || {}; Object.keys(o.periodRuns).forEach(p => { const a = o.periodRuns[p], b = n.periodRuns[p]; if (!b || ts(a.at) > ts(b.at)) n.periodRuns[p] = a; }); }
       if (o.autoDone) n.autoDone = o.autoDone; if (o.autoFail) n.autoFail = o.autoFail; if (o.autoSig && !n.autoSig) n.autoSig = o.autoSig;
       if (o.autoRun && (!n.autoRun || ts(o.autoRun.at) > ts(n.autoRun.at))) ["autoRun", "autoHistory", "lastRun", "approval", "approvalLog", "status", "exceptions"].forEach(k => { if (o[k] !== undefined) n[k] = o[k]; });
     });
@@ -260,6 +261,10 @@ function mutate(id, fn) { // re-read the shared state, change one control, save
   fn(c, events);
   state.aglius_controls = JSON.stringify(controls); state.aglius_events = JSON.stringify(events.slice(-500)); persist();
 }
+function snapPeriod(x, period) { // keep every period's result, so a month can be viewed later
+  if (!period || !x.lastRun) return; const a = x.lastRun.ai || {};
+  (x.periodRuns = x.periodRuns || {})[period] = { period, at: x.lastRun.at, status: x.status, exceptions: x.exceptions || 0, approval: x.approval ? { status: x.approval.status, note: x.approval.note, by: x.approval.by, at: x.approval.at } : null, overall: a.overall_result || "", summary: a.summary || "", total: x.lastRun.total || (a.records || []).length, sampleName: x.lastRun.sampleName || "", evidenceNames: x.lastRun.evidenceNames || [] };
+}
 function pushHist(x, e) { (x.autoHistory = x.autoHistory || []).push({ at: nowTxt(), ...e }); x.autoHistory = x.autoHistory.slice(-30); }
 const MIMES = { pdf: "application/pdf", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp" };
 async function autoOne(c, ctx, opts) {
@@ -267,9 +272,11 @@ async function autoOne(c, ctx, opts) {
   const folder = ctx.rootDirs.find(d => nm(d.name) === nm(c.process)) || ctx.rootDirs.find(d => nm(d.name) && (nm(c.process).startsWith(nm(d.name)) || nm(d.name).startsWith(nm(c.process))));
   if (!folder) return { skipped: "No folder named '" + c.process + "' in OneDrive" };
   if (!ctx.cache[folder.name]) ctx.cache[folder.name] = await odList([folder.name]);
-  let base = [folder.name], L = ctx.cache[folder.name];
+  let base = [folder.name], L = ctx.cache[folder.name], period = "";
   const cf = L.find(d => d.folder && nm(d.name) === nm(c.id));
   if (cf) { base = [folder.name, cf.name]; L = await odList(base); }
+  // New layout: <root>/<Process>/<Period, e.g. November 2026>/Sample and Evidence. If Sample/Evidence are not directly here, use the latest period folder.
+  if (!hasSampleEvidence(L)) { const pf = periodsOf(L)[0]; if (pf) { base = [...base, pf.name]; period = pf.name; L = await odList(base); } }
   const sub = rx => L.find(x => x.folder && rx.test(x.name));
   const sd = sub(/^sample/i), ed = sub(/^evidence/i);
   if (!sd) return { skipped: "No 'Sample' folder inside " + base.join("/") };
@@ -328,14 +335,15 @@ async function autoOne(c, ctx, opts) {
       const sample = toTable(f.name, await odGet(f));
       const j = await runAI({ prompt: c.testingPrompt, control: c.raw || { "Control ID": c.id, Risk: c.risk }, sample, extraSamples: [], evidence: evid });
       const names = [f.name, ...near.map(x => x.name)];
-      const run = { at: nowTxt(), mode: "llm", model: MODEL, prompt: c.testingPrompt, sampleName: sample.name, evidenceNames: near.map(x => x.name), ai: j, total: (j.records || []).length, matched: 0, exceptions: (j.exceptions || []).length, rows: [], auto: true, source: "OneDrive" };
+      const run = { at: nowTxt(), mode: "llm", model: MODEL, prompt: c.testingPrompt, sampleName: sample.name, evidenceNames: near.map(x => x.name), ai: j, total: (j.records || []).length, matched: 0, exceptions: (j.exceptions || []).length, rows: [], auto: true, source: "OneDrive", period: period || "" };
       const clean = isCleanRun(run), exc = clean ? 0 : excCount(run);
       mutate(c.id, (x, events) => {
         (x.autoDone = x.autoDone || {})[f.id] = created(f); if (x.autoFail) delete x.autoFail[f.id];
         x.lastRun = run; x.status = clean ? "Passed" : "Pending Approval"; x.exceptions = exc;
         x.approval = clean ? { status: "Auto-Approved", note: "100% match - no exceptions found. Approver review not required.", by: "System (auto-run)", at: nowTxt() } : { status: "Pending Approval", note: "", by: "", at: nowTxt() };
         (x.approvalLog = x.approvalLog || []).push({ ...x.approval, note: clean ? x.approval.note : "Automated run from OneDrive submitted for approval (" + f.name + ")" });
-        x.autoRun = { at: nowTxt(), ok: true, result: clean ? "passed" : "failed", message: "Sample " + f.name + " (uploaded " + whenTxt(f) + ") tested with " + near.length + " evidence file(s) from the same time: " + (clean ? "Passed - 100% match (auto-approved)" : "Failed - " + exc + " exception(s), sent to approver") + (ign.length ? ". Ignored unsupported file(s): " + ign.join(", ") : ""), files: names, exceptions: exc };
+        snapPeriod(x, period);
+        x.autoRun = { at: nowTxt(), ok: true, result: clean ? "passed" : "failed", message: (period ? "[" + period + "] " : "") + "Sample " + f.name + " (uploaded " + whenTxt(f) + ") tested with " + near.length + " evidence file(s) from the same time: " + (clean ? "Passed - 100% match (auto-approved)" : "Failed - " + exc + " exception(s), sent to approver") + (ign.length ? ". Ignored unsupported file(s): " + ign.join(", ") : ""), files: names, exceptions: exc };
         pushHist(x, { result: x.autoRun.result, message: x.autoRun.message, files: names, exceptions: exc, routed: clean ? "Auto-approved (skipped approver)" : "Sent to Control Approver" });
         events.push({ id: c.id, event: "Auto-run (OneDrive, file " + f.name + "): " + (clean ? "PASSED, 100% match, auto-approved" : "FAILED, " + exc + " exception(s), sent to approver") + " | " + names.length + " file(s)", time: nowTxt() });
       });
@@ -348,6 +356,68 @@ async function autoOne(c, ctx, opts) {
   }
   if (!n && waiting.length) return { skipped: "Waiting: " + waiting.join(" | ") };
   return { clean: lastClean, exc: lastExc, n, passedN, failedN };
+}
+
+// ===== Period folders (e.g. "November 2026", "Nov-26", "2026-11") and the "Test prompt" check used from Manage Control =====
+const MON3 = ["jan","feb","mar","apr","may","jun","jul","aug","sep","oct","nov","dec"];
+function parsePeriod(n) { // returns year*12+month, or 0 when the name is not a month + year
+  const s = String(n || "").toLowerCase(); let mo = 0, yr = 0, m;
+  if ((m = /(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*[\s_\-.,']*((?:19|20)?\d{2})/.exec(s))) { mo = MON3.indexOf(m[1]) + 1; yr = +m[2]; }
+  else if ((m = /((?:19|20)\d{2})[\s_\-./]*(\d{1,2})/.exec(s))) { yr = +m[1]; mo = +m[2]; }
+  else if ((m = /(\d{1,2})[\s_\-./]*((?:19|20)\d{2})/.exec(s))) { mo = +m[1]; yr = +m[2]; }
+  if (yr && yr < 100) yr += 2000;
+  return mo >= 1 && mo <= 12 && yr ? yr * 12 + mo : 0;
+}
+const hasSampleEvidence = L => L.some(x => x.folder && /^sample/i.test(x.name)) && L.some(x => x.folder && /^evidence/i.test(x.name));
+function periodsOf(L) { // period folders inside a process folder, latest first
+  return L.filter(x => x.folder && !/^(sample|evidence)/i.test(x.name)).map(x => ({ name: x.name, key: parsePeriod(x.name) }))
+    .sort((a, b) => b.key - a.key || String(b.name).localeCompare(String(a.name)));
+}
+function findProcFolder(dirs, process) {
+  return dirs.find(d => nm(d.name) === nm(process)) || dirs.find(d => nm(d.name) && (nm(process).startsWith(nm(d.name)) || nm(d.name).startsWith(nm(process))));
+}
+const isTabF = n => /\.(xlsx|xlsm|xls|csv)$/i.test(n), extOf = n => (String(n).split(".").pop() || "").toLowerCase();
+const okEvF = n => isTabF(n) || MIMES[extOf(n)] || extOf(n) === "txt";
+async function processBase(process) { // opens the process folder; returns its folder item, listing and period folders
+  await msToken();
+  const dirs = (await odList([])).filter(x => x.folder), pf = findProcFolder(dirs, process);
+  if (!pf) throw new Error("No folder named '" + process + "' inside " + odRoot + " in OneDrive. Expected: Internal Financial Controls / " + process + " / <Month Year> / Sample and Evidence.");
+  const L = await odList([pf.name]);
+  return { pf, L, periods: hasSampleEvidence(L) ? [] : periodsOf(L) };
+}
+async function testPrompt(b) {
+  if (!API_KEY) throw new Error("AI is not configured. Add GEMINI_API_KEY on the server.");
+  const prompt = String(b.prompt || "").trim();
+  if (!prompt) throw new Error("Write the testing prompt first, then click Test prompt.");
+  const { pf, L, periods } = await processBase(String(b.process || ""));
+  let base = [pf.name], period = "", lst = L;
+  if (periods.length || !hasSampleEvidence(L)) {
+    if (!periods.length) throw new Error("No period folder (like 'November 2026') found inside '" + pf.name + "'.");
+    const want = String(b.period || "").trim(), ch = want ? periods.find(x => x.name === want || nm(x.name) === nm(want)) : periods[0];
+    if (!ch) throw new Error("Period '" + want + "' was not found inside '" + pf.name + "'. Available: " + periods.map(x => x.name).join(", "));
+    base = [pf.name, ch.name]; period = ch.name; lst = await odList(base);
+  }
+  const where = base.join("/");
+  const sd = lst.find(x => x.folder && /^sample/i.test(x.name)), ed = lst.find(x => x.folder && /^evidence/i.test(x.name));
+  if (!sd) throw new Error("No 'Sample' folder inside " + where);
+  if (!ed) throw new Error("No 'Evidence' folder inside " + where);
+  const newest = (a, c) => String(c.lastModifiedDateTime).localeCompare(String(a.lastModifiedDateTime));
+  const sAll = (await odList([...base, sd.name])).filter(x => x.file).sort(newest), eAll = (await odList([...base, ed.name])).filter(x => x.file).sort(newest);
+  const sTabs = sAll.filter(x => isTabF(x.name)).slice(0, 5), evFiles = eAll.filter(x => okEvF(x.name)).slice(0, 10);
+  if (!sTabs.length) throw new Error("No Excel/CSV file found in " + where + "/" + sd.name);
+  if (!evFiles.length) throw new Error("No usable evidence file (Excel, CSV, PDF, image or text) in " + where + "/" + ed.name);
+  const ignored = [...sAll.filter(x => !isTabF(x.name)).map(x => x.name), ...eAll.filter(x => !okEvF(x.name)).map(x => x.name)];
+  const sample = toTable(sTabs[0].name, await odGet(sTabs[0])), extraSamples = [];
+  for (const f of sTabs.slice(1)) extraSamples.push(toTable(f.name, await odGet(f)));
+  const evidence = []; let inlineBytes = 0;
+  for (const f of evFiles) {
+    const e = extOf(f.name), buf = await odGet(f);
+    if (isTabF(f.name)) evidence.push(toTable(f.name, buf));
+    else if (e === "txt") evidence.push({ name: f.name, text: buf.toString("utf8") });
+    else { inlineBytes += buf.length; if (inlineBytes > 15 * 1024 * 1024) { ignored.push(f.name + " (too large)"); continue; } evidence.push({ name: f.name, inline: { mime: MIMES[e], data: buf.toString("base64") } }); }
+  }
+  const ai = await runAI({ prompt, control: b.control || { "Control ID": b.controlId }, sample, extraSamples, evidence });
+  return { process: pf.name, period, folder: (odRoot || "") + "/" + where, sampleFiles: sTabs.map(x => x.name), evidenceFiles: evFiles.map(x => x.name), ignored, ai };
 }
 async function runAutoAll(opts) {
   opts = opts || {};
@@ -473,7 +543,7 @@ const server = http.createServer(async (req, res) => {
       } catch (e) { return sendHtml(res, 400, pageWrap(`<h3>Could not connect</h3><p>${escH(e.message)}</p><p style="font-size:12px;color:#6b7280">Check that the redirect address in Azure is exactly <b>${escH(msRedirect(req))}</b> and that MS_CLIENT_SECRET is the secret <i>Value</i> (not the Secret ID).</p>`)); }
     }
 
-    if (u.pathname === "/api/auto/clearlog" && req.method === "POST") { autoLog = []; if (!autoRunning) autoLast = null; try { const cs = JSON.parse(state.aglius_controls || "[]"); cs.forEach(c => { ["lastRun", "approval", "approvalLog", "autoRun", "autoHistory"].forEach(k => { delete c[k]; }); c.status = "Pending"; c.exceptions = 0; }); state.aglius_controls = JSON.stringify(cs); state.aglius_events = "[]"; persist(); } catch (e) {} try { fs.writeFileSync(AUTO_LOG_FILE, "[]"); } catch (e) {} return send(res, 200, { ok: true }); }
+    if (u.pathname === "/api/auto/clearlog" && req.method === "POST") { autoLog = []; if (!autoRunning) autoLast = null; try { const cs = JSON.parse(state.aglius_controls || "[]"); cs.forEach(c => { ["lastRun", "approval", "approvalLog", "autoRun", "autoHistory", "periodRuns"].forEach(k => { delete c[k]; }); c.status = "Pending"; c.exceptions = 0; }); state.aglius_controls = JSON.stringify(cs); state.aglius_events = "[]"; persist(); } catch (e) {} try { fs.writeFileSync(AUTO_LOG_FILE, "[]"); } catch (e) {} return send(res, 200, { ok: true }); }
     if (u.pathname === "/api/auto/mode" && req.method === "POST") { setMode(u.searchParams.get("m")); return send(res, 200, { ok: true, mode }); }
     if (u.pathname === "/api/auto/status") return send(res, 200, { configured: true, msConfigured: !!(MS_ID && MS_SECRET), msConnected: !!msRefresh, msFolder: odRoot, ai: !!API_KEY, excel: !!XLSX, running: autoRunning, mode, last: autoLast, dailyAt: AUTO_DAILY_AT, log: autoLog.slice(-40).reverse() });
     if (u.pathname === "/api/auto/browse") { try { return send(res, 200, await autoBrowse()); } catch (e) { return send(res, 200, { error: e.message }); } }
@@ -502,6 +572,15 @@ const server = http.createServer(async (req, res) => {
         const t = toTable(files[0].name, await odGet(files[0]));
         return send(res, 200, { name: files[0].name, modified: files[0].lastModifiedDateTime, rows: [t.headers, ...t.rows] });
       } catch (e) { return send(res, 500, { error: e.message }); }
+    }
+    // ---- Manage Control: which period folders exist for a process, and "Test prompt" (reconcile Sample vs Evidence from OneDrive) ----
+    if (u.pathname === "/api/test/periods") {
+      try { const r = await processBase(u.searchParams.get("process") || ""); return send(res, 200, { process: r.pf.name, periods: r.periods.map(x => x.name), latest: r.periods[0] ? r.periods[0].name : "" }); }
+      catch (e) { return send(res, 200, { error: e.message }); }
+    }
+    if (u.pathname === "/api/test/run" && req.method === "POST") {
+      try { return send(res, 200, await testPrompt(JSON.parse(await readBody(req)))); }
+      catch (e) { return send(res, 200, { error: e.message }); }
     }
     if (u.pathname === "/api/health") return send(res, 200, { ok: true, ai: !!API_KEY, model: MODEL });
     if (u.pathname === "/api/state") {
