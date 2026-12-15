@@ -263,7 +263,7 @@ function mutate(id, fn) { // re-read the shared state, change one control, save
 }
 function snapPeriod(x, period) { // keep every period's result, so a month can be viewed later
   if (!period || !x.lastRun) return; const a = x.lastRun.ai || {};
-  (x.periodRuns = x.periodRuns || {})[period] = { period, at: x.lastRun.at, status: x.status, exceptions: x.exceptions || 0, approval: x.approval ? { status: x.approval.status, note: x.approval.note, by: x.approval.by, at: x.approval.at } : null, overall: a.overall_result || "", summary: a.summary || "", total: x.lastRun.total || (a.records || []).length, sampleName: x.lastRun.sampleName || "", evidenceNames: x.lastRun.evidenceNames || [] };
+  (x.periodRuns = x.periodRuns || {})[period] = { period, at: x.lastRun.at, status: x.status, exceptions: x.exceptions || 0, approval: x.approval ? { status: x.approval.status, note: x.approval.note, by: x.approval.by, at: x.approval.at } : null, overall: a.overall_result || "", summary: a.summary || "", ai: { overall_result: a.overall_result || "", summary: a.summary || "", columns: a.columns || [], records: (a.records || []).slice(0, 300), exceptions: (a.exceptions || []).slice(0, 200) }, model: x.lastRun.model || "", total: x.lastRun.total || (a.records || []).length, sampleName: x.lastRun.sampleName || "", evidenceNames: x.lastRun.evidenceNames || [] };
 }
 function pushHist(x, e) { (x.autoHistory = x.autoHistory || []).push({ at: nowTxt(), ...e }); x.autoHistory = x.autoHistory.slice(-30); }
 const MIMES = { pdf: "application/pdf", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp" };
@@ -271,7 +271,7 @@ async function autoOne(c, ctx, opts) {
   // Layout: Internal Financial Controls / Processes / <Process> / <Month Year> / Sample and Evidence
   // Every file in that month folder (any sub-folder) belongs to the same run. No upload-time pairing.
   const folder = ctx.rootDirs.find(d => nm(d.name) === nm(c.process)) || ctx.rootDirs.find(d => nm(d.name) && (nm(c.process).startsWith(nm(d.name)) || nm(d.name).startsWith(nm(c.process))));
-  if (!folder) return { skipped: "No folder named '" + c.process + "' in OneDrive (looked in " + (odRoot || "") + (ctx.prefix.length ? "/" + ctx.prefix.join("/") : "") + ")" };
+  if (!folder) return { skipped: "Process folder '" + c.process + "' is not present in OneDrive.", missing: true };
   if (!ctx.cache[folder.name]) ctx.cache[folder.name] = await odList([...ctx.prefix, folder.name]);
   let base = [...ctx.prefix, folder.name], L = ctx.cache[folder.name];
   const cf = L.find(d => d.folder && nm(d.name) === nm(c.id));
@@ -457,9 +457,10 @@ async function runAutoAll(opts) {
         const r = await autoOne(c, ctx, opts);
         if (r.skipped) {
           sum.skipped++;
-          const same = /No new files/.test(r.skipped) || (c.autoRun && c.autoRun.result === "skipped" && c.autoRun.message === r.skipped);
-          mutate(c.id, x => { if (same && x.autoRun && x.autoRun.result) x.autoRun.checkedAt = nowTxt(); else { x.autoRun = { at: nowTxt(), ok: null, result: "skipped", message: r.skipped }; pushHist(x, { result: "skipped", message: r.skipped }); } });
-          logAuto(c.id, "skipped", r.skipped);
+          const kind = r.missing ? "missing" : "skipped";
+          const same = /No new files/.test(r.skipped) || (c.autoRun && c.autoRun.result === kind && c.autoRun.message === r.skipped);
+          mutate(c.id, x => { if (same && x.autoRun && x.autoRun.result) x.autoRun.checkedAt = nowTxt(); else { x.autoRun = { at: nowTxt(), ok: null, result: kind, message: r.skipped }; pushHist(x, { result: kind, message: r.skipped }); } });
+          logAuto(c.id, kind, r.skipped);
         }
         else { sum.tested += r.n; sum.passed += r.passedN; sum.failed += r.failedN; logAuto(c.id, r.clean ? "passed" : "failed", r.n + " period(s) tested. Overall: " + (r.clean ? "100% match, auto-approved" : r.exc + " exception(s), sent to approver")); }
       } catch (e) { sum.errors++; if (c.autoRun && c.autoRun.result === "error" && c.autoRun.message === e.message) { mutate(c.id, x => { x.autoRun.checkedAt = nowTxt(); }); continue; } mutate(c.id, x => { x.autoRun = { at: nowTxt(), ok: false, result: "error", message: e.message }; pushHist(x, { result: "error", message: e.message }); }); logAuto(c.id, "error", e.message); }
