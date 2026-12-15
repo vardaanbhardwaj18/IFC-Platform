@@ -59,7 +59,7 @@ Respond ONLY with JSON of this shape:
 COLUMN RULES: the first column is the record identifier (the linking key taken from the sample). After it, include only the valuable fields that were actually used or helped in the reconciliation, as pairs: the value from the sample file named "<Field> (Sample)" followed by the matching value found in the evidence named "<Field> (Evidence)", for example "Quantity (Sample)", "Quantity (Evidence)". Then an "Evidence File" column naming the evidence file(s) where the record was found. Leave out fields that were not used, long text and internal ids. Show the real values from the files, and write "NOT FOUND" where the evidence does not have it, so the reader can compare side by side.
 EXCEPTION RULES: the "Exception" column is exactly "Yes" or "No" for each record. One record is one exception, however many of its checks fail: never count or list the individual errors inside a record as separate exceptions. The "exceptions" array must also have only ONE entry per failed record (put all failed fields in "failed_field", separated by commas, and the plain-English reason in "reason").
 REMARKS RULES: "Remarks" is written for a non-technical finance person in very simple everyday English. No jargon, no formulas, no column names in code style. For "No" write "All checks passed." For "Yes" write short pointers, each on its own line starting with "• ", saying what is wrong, what the correct value should be and the rupee or unit difference, for example: "• Quantity billed is 108 but only 100 were received, so 8 extra units were billed." "• Invoice amount is INR 54,00,000 but the PO says INR 50,00,000, so INR 4,00,000 too much."
-LINKING RULES: the evidence files were uploaded at about the same time as the sample file and belong to it. Work out yourself how each sample record links to the evidence for THIS control, using the control description and the testing prompt. For example in Accounts Payable each PO number in the sample must be found in the GRN and in the Invoice (PDF or image) and the vendor, quantity and amount must agree; in other controls the linking key will be different (item ID, contract number, customer, employee and so on). Identify the linking key(s), search every evidence file (Excel, PDF, image, text) for every sample record, check each type of document the control requires, and report NOT FOUND when a required document or record is missing. Ignore evidence files that are unrelated to the control.
+LINKING RULES: all the evidence files given belong to this sample (they sit in the same month folder). Work out yourself how each sample record links to the evidence for THIS control, using the control description and the testing prompt. For example in Accounts Payable each PO number in the sample must be found in the GRN and in the Invoice (PDF or image) and the vendor, quantity and amount must agree; in other controls the linking key will be different (item ID, contract number, customer, employee and so on). Identify the linking key(s), search every evidence file (Excel, PDF, image, text) for every sample record, check each type of document the control requires, and report NOT FOUND when a required document or record is missing. Ignore evidence files that are unrelated to the control.
 If there are no exceptions, return an empty exceptions array and overall_result PASSED.`;
   const user = JSON.stringify({
     testing_prompt: payload.prompt,
@@ -268,94 +268,44 @@ function snapPeriod(x, period) { // keep every period's result, so a month can b
 function pushHist(x, e) { (x.autoHistory = x.autoHistory || []).push({ at: nowTxt(), ...e }); x.autoHistory = x.autoHistory.slice(-30); }
 const MIMES = { pdf: "application/pdf", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp" };
 async function autoOne(c, ctx, opts) {
-  // Layout:  <root>/<Process>/Sample/*  and  <root>/<Process>/Evidence/*   (a <Control ID>/ folder inside the process folder is used first if it exists)
+  // Layout: Internal Financial Controls / Processes / <Process> / <Month Year> / Sample and Evidence
+  // Every file in that month folder (any sub-folder) belongs to the same run. No upload-time pairing.
   const folder = ctx.rootDirs.find(d => nm(d.name) === nm(c.process)) || ctx.rootDirs.find(d => nm(d.name) && (nm(c.process).startsWith(nm(d.name)) || nm(d.name).startsWith(nm(c.process))));
-  if (!folder) return { skipped: "No folder named '" + c.process + "' in OneDrive" };
+  if (!folder) return { skipped: "No folder named '" + c.process + "' in OneDrive (looked in " + (odRoot || "") + (ctx.prefix.length ? "/" + ctx.prefix.join("/") : "") + ")" };
   if (!ctx.cache[folder.name]) ctx.cache[folder.name] = await odList([...ctx.prefix, folder.name]);
-  let base = [...ctx.prefix, folder.name], L = ctx.cache[folder.name], period = "";
+  let base = [...ctx.prefix, folder.name], L = ctx.cache[folder.name];
   const cf = L.find(d => d.folder && nm(d.name) === nm(c.id));
-  if (cf) { base = [...ctx.prefix, folder.name, cf.name]; L = await odList(base); }
-  // New layout: <root>/<Process>/<Period, e.g. November 2026>/Sample and Evidence. If Sample/Evidence are not directly here, use the latest period folder.
-  if (!hasSampleEvidence(L)) { const pf = periodsOf(L)[0]; if (pf) { base = [...base, pf.name]; period = pf.name; L = await odList(base); } }
-  const sub = rx => L.find(x => x.folder && rx.test(x.name));
-  const sd = sub(/^sample/i), ed = sub(/^evidence/i);
-  if (!sd) return { skipped: "No 'Sample' folder inside " + base.join("/") };
-  if (!ed) return { skipped: "No 'Evidence' folder inside " + base.join("/") };
-  const newest = (a, b) => String(b.lastModifiedDateTime).localeCompare(String(a.lastModifiedDateTime));
-  const sAll = (await odList([...base, sd.name])).filter(x => x.file).sort(newest);
-  const eAll = (await odList([...base, ed.name])).filter(x => x.file).sort(newest);
-  const isTab = n => /\.(xlsx|xlsm|xls|csv)$/i.test(n), ext = n => (String(n).split(".").pop() || "").toLowerCase();
-  const okEv = n => isTab(n) || MIMES[ext(n)] || ext(n) === "txt";
-  const sFiles = sAll.filter(x => isTab(x.name)), sIgnored = sAll.filter(x => !isTab(x.name)).map(x => x.name);
-  if (!sFiles.length) return { skipped: "No Excel/CSV file found in the Sample folder" };
-  const eFiles = eAll.filter(x => okEv(x.name)), eIgnored = eAll.filter(x => !okEv(x.name)).map(x => x.name);
-  if (!eFiles.length) return { skipped: "No usable evidence file (Excel, CSV, PDF, image or text) in the Evidence folder" };
-  const usedE = eFiles.slice(0, 10);
-  const created = x => String(x.createdDateTime || x.lastModifiedDateTime || "");
-  const NONEW = "No new files since the last auto-run";
-  // A control tested before this version: remember the Sample files already there, do not re-test them.
-  if (!c.autoDone && c.autoSig && !opts.force) { mutate(c.id, x => { x.autoDone = {}; sFiles.forEach(f => { x.autoDone[f.id] = created(f); }); }); return { skipped: NONEW }; }
-  const done = c.autoDone || {}, fail = c.autoFail || {}, nowMs = Date.now();
-  let todo = opts.force
-    ? [sFiles.slice().sort((p, q) => created(q).localeCompare(created(p)))[0]]
-    : sFiles.filter(f => !done[f.id] && !(fail[f.id] && nowMs - fail[f.id] < 10 * 60 * 1000));
-  todo.sort((p, q) => created(p).localeCompare(created(q)));   // oldest new file first
-  todo = todo.slice(0, 5);                                       // max 5 new files per cycle (protects the free AI limit); the rest go next cycle
-  if (!todo.length) return { skipped: NONEW };
-  // Linking by time: a Sample file is tested with the Evidence files uploaded close to the same date and time (default +/- 6 hours).
-  // It waits a few minutes after the last related upload (default 3) so late PDFs are included. If no evidence has arrived yet, it keeps waiting.
-  const WIN = Number(process.env.EVIDENCE_WINDOW_HOURS || 6) * 3600000, SETTLE = Number(process.env.EVIDENCE_SETTLE_MINUTES || 3) * 60000;
-  const tms = x => Date.parse(x.createdDateTime || x.lastModifiedDateTime) || 0;
-  const evCache = new Map(), eIgn = [];
-  async function loadEv(list) { // tables are parsed here; PDFs and images are attached for the AI to read directly
-    const out = []; let inlineBytes = 0;
-    for (const f of list) {
-      if (!evCache.has(f.id)) { const e = ext(f.name), buf = await odGet(f); evCache.set(f.id, { e, buf, tab: isTab(f.name) ? toTable(f.name, buf) : null }); }
-      const { e, buf, tab } = evCache.get(f.id);
-      if (tab) out.push(tab);
-      else if (e === "txt") out.push({ name: f.name, text: buf.toString("utf8") });
-      else { inlineBytes += buf.length; if (inlineBytes > 15 * 1024 * 1024) { eIgn.push(f.name + " (too large)"); continue; } out.push({ name: f.name, inline: { mime: MIMES[e], data: buf.toString("base64") } }); }
-    }
-    return out;
+  if (cf) { base = [...base, cf.name]; L = await odList(base); }
+  const R = await resolveFiles(base, L, opts.period || "", folder.name);
+  if (R.skipped) return { skipped: R.skipped };
+  const key = R.period || "-", NONEW = "No new files since the last auto-run";
+  if (!opts.force && (c.autoSigs || {})[key] === R.sig) return { skipped: NONEW };
+  const lf = (c.autoFail || {})[key];
+  if (!opts.force && !opts.now && typeof lf === "number" && Date.now() - lf < 10 * 60 * 1000) return { skipped: NONEW + " (the last attempt failed; it will retry after 10 minutes)" };
+  if (!opts.force && ctx.ran >= 6) return { skipped: NONEW };   // max 6 AI runs per cycle (protects the free AI limit); the rest go next cycle
+  ctx.ran++;
+  const whenTxt = x => new Date(Date.parse(x.lastModifiedDateTime) || Date.now()).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" });
+  try {
+    const inp = await loadInputs(R);
+    const j = await runAI({ prompt: c.testingPrompt, control: c.raw || { "Control ID": c.id, Risk: c.risk }, sample: inp.sample, extraSamples: inp.extraSamples, evidence: inp.evidence });
+    const evNames = R.evid.map(x => x.name), names = [R.samples[0].name, ...evNames], period = R.period;
+    const run = { at: nowTxt(), mode: "llm", model: MODEL, prompt: c.testingPrompt, sampleName: inp.sample.name, evidenceNames: evNames, ai: j, total: (j.records || []).length, matched: 0, exceptions: (j.exceptions || []).length, rows: [], auto: true, source: "OneDrive", period: period || "" };
+    const clean = isCleanRun(run), exc = clean ? 0 : excCount(run);
+    mutate(c.id, (x, events) => {
+      (x.autoSigs = x.autoSigs || {})[key] = R.sig; if (x.autoFail) delete x.autoFail[key];
+      x.lastRun = run; x.status = clean ? "Passed" : "Pending Approval"; x.exceptions = exc;
+      x.approval = clean ? { status: "Auto-Approved", note: "100% match - no exceptions found. Approver review not required.", by: "System (auto-run)", at: nowTxt() } : { status: "Pending Approval", note: "", by: "", at: nowTxt() };
+      (x.approvalLog = x.approvalLog || []).push({ ...x.approval, note: clean ? x.approval.note : "Automated run from OneDrive submitted for approval (" + R.samples[0].name + ")" });
+      snapPeriod(x, period);
+      x.autoRun = { at: nowTxt(), ok: true, result: clean ? "passed" : "failed", message: (period ? "[" + period + "] " : "") + "Sample " + R.samples[0].name + " tested with " + evNames.length + " evidence file(s) from " + R.where + ": " + (clean ? "Passed - 100% match (auto-approved)" : "Failed - " + exc + " exception(s), sent to approver") + (R.guessed ? ". Note: no file named 'Sample' was found, so " + R.samples[0].name + " was used as the sample" : "") + (inp.ignored.length ? ". Ignored unsupported file(s): " + inp.ignored.join(", ") : ""), files: names, exceptions: exc };
+      pushHist(x, { result: x.autoRun.result, message: x.autoRun.message, files: names, exceptions: exc, routed: clean ? "Auto-approved (skipped approver)" : "Sent to Control Approver" });
+      events.push({ id: c.id, event: "Auto-run (OneDrive, " + (period || R.where) + "): " + (clean ? "PASSED, 100% match, auto-approved" : "FAILED, " + exc + " exception(s), sent to approver") + " | " + names.length + " file(s)", time: nowTxt() });
+    });
+    return { clean, exc, n: 1, passedN: clean ? 1 : 0, failedN: clean ? 0 : 1 };
+  } catch (err) {
+    mutate(c.id, x => { (x.autoFail = x.autoFail || {})[key] = Date.now(); });   // retry after 10 minutes
+    throw err;
   }
-  const whenTxt = x => new Date(tms(x)).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" });
-  let n = 0, passedN = 0, failedN = 0, lastExc = 0, lastClean = false; const waiting = [];
-  for (const f of todo) {
-    try {
-      const st = tms(f);
-      let near = eFiles.filter(e => Math.abs(tms(e) - st) <= WIN).sort((p, q) => Math.abs(tms(p) - st) - Math.abs(tms(q) - st)).slice(0, 10);
-      if (opts.force && !near.length) near = usedE;
-      if (!opts.force) {
-        if (!near.length) { waiting.push(f.name + " (uploaded " + whenTxt(f) + "): waiting for evidence uploaded within " + (WIN / 3600000) + " hour(s) of it"); continue; }
-        const last = Math.max(st, ...near.map(tms));
-        if (nowMs - last < SETTLE && !opts.now) { waiting.push(f.name + " (uploaded " + whenTxt(f) + "): waiting a few minutes for more evidence to finish uploading"); continue; }
-      }
-      const evid = await loadEv(near);
-      const ign = [...sIgnored, ...eIgnored, ...eIgn];
-      const sample = toTable(f.name, await odGet(f));
-      const j = await runAI({ prompt: c.testingPrompt, control: c.raw || { "Control ID": c.id, Risk: c.risk }, sample, extraSamples: [], evidence: evid });
-      const names = [f.name, ...near.map(x => x.name)];
-      const run = { at: nowTxt(), mode: "llm", model: MODEL, prompt: c.testingPrompt, sampleName: sample.name, evidenceNames: near.map(x => x.name), ai: j, total: (j.records || []).length, matched: 0, exceptions: (j.exceptions || []).length, rows: [], auto: true, source: "OneDrive", period: period || "" };
-      const clean = isCleanRun(run), exc = clean ? 0 : excCount(run);
-      mutate(c.id, (x, events) => {
-        (x.autoDone = x.autoDone || {})[f.id] = created(f); if (x.autoFail) delete x.autoFail[f.id];
-        x.lastRun = run; x.status = clean ? "Passed" : "Pending Approval"; x.exceptions = exc;
-        x.approval = clean ? { status: "Auto-Approved", note: "100% match - no exceptions found. Approver review not required.", by: "System (auto-run)", at: nowTxt() } : { status: "Pending Approval", note: "", by: "", at: nowTxt() };
-        (x.approvalLog = x.approvalLog || []).push({ ...x.approval, note: clean ? x.approval.note : "Automated run from OneDrive submitted for approval (" + f.name + ")" });
-        snapPeriod(x, period);
-        x.autoRun = { at: nowTxt(), ok: true, result: clean ? "passed" : "failed", message: (period ? "[" + period + "] " : "") + "Sample " + f.name + " (uploaded " + whenTxt(f) + ") tested with " + near.length + " evidence file(s) from the same time: " + (clean ? "Passed - 100% match (auto-approved)" : "Failed - " + exc + " exception(s), sent to approver") + (ign.length ? ". Ignored unsupported file(s): " + ign.join(", ") : ""), files: names, exceptions: exc };
-        pushHist(x, { result: x.autoRun.result, message: x.autoRun.message, files: names, exceptions: exc, routed: clean ? "Auto-approved (skipped approver)" : "Sent to Control Approver" });
-        events.push({ id: c.id, event: "Auto-run (OneDrive, file " + f.name + "): " + (clean ? "PASSED, 100% match, auto-approved" : "FAILED, " + exc + " exception(s), sent to approver") + " | " + names.length + " file(s)", time: nowTxt() });
-      });
-      n++; clean ? passedN++ : failedN++; lastExc = exc; lastClean = clean;
-    } catch (err) {
-      mutate(c.id, x => { (x.autoFail = x.autoFail || {})[f.id] = Date.now(); });   // retry this file after 10 minutes
-      if (!n) throw err;
-      break;
-    }
-  }
-  if (!n && waiting.length) return { skipped: "Waiting: " + waiting.join(" | ") };
-  return { clean: lastClean, exc: lastExc, n, passedN, failedN };
 }
 
 // ===== Period folders (e.g. "November 2026", "Nov-26", "2026-11") and the "Test prompt" check used from Manage Control =====
@@ -390,39 +340,81 @@ async function processBase(process) { // opens the process folder; returns its f
   const L = await odList([...pd.prefix, pf.name]);
   return { pf, prefix: pd.prefix, L, periods: hasSampleEvidence(L) ? [] : periodsOf(L) };
 }
-async function testPrompt(b) {
-  if (!API_KEY) throw new Error("AI is not configured. Add GEMINI_API_KEY on the server.");
-  const prompt = String(b.prompt || "").trim();
-  if (!prompt) throw new Error("Write the testing prompt first, then click Test prompt.");
-  const { pf, prefix, L, periods } = await processBase(String(b.process || ""));
-  let base = [...prefix, pf.name], period = "", lst = L;
-  if (periods.length || !hasSampleEvidence(L)) {
-    if (!periods.length) throw new Error("No period folder (like 'November 2026') found inside '" + pf.name + "'.");
-    const want = String(b.period || "").trim(), ch = want ? periods.find(x => x.name === want || nm(x.name) === nm(want)) : periods[0];
-    if (!ch) throw new Error("Period '" + want + "' was not found inside '" + pf.name + "'. Available: " + periods.map(x => x.name).join(", "));
-    base = [...prefix, pf.name, ch.name]; period = ch.name; lst = await odList(base);
+// ---- Find the files of one run: everything inside <process>/<Month Year>/ (any sub-folder, e.g. "Sample and Evidence") ----
+const tempF = n => /^(~\$|\.)/.test(String(n));
+async function collectFiles(parts, dirs, depth, out) {
+  const L = await odList(parts);
+  for (const it of L) {
+    if (it.file) { if (!tempF(it.name)) out.push({ it, dirs }); }
+    else if (it.folder && depth < 3) await collectFiles([...parts, it.name], [...dirs, it.name], depth + 1, out);
   }
-  const where = base.join("/");
-  const sd = lst.find(x => x.folder && /^sample/i.test(x.name)), ed = lst.find(x => x.folder && /^evidence/i.test(x.name));
-  if (!sd) throw new Error("No 'Sample' folder inside " + where);
-  if (!ed) throw new Error("No 'Evidence' folder inside " + where);
-  const newest = (a, c) => String(c.lastModifiedDateTime).localeCompare(String(a.lastModifiedDateTime));
-  const sAll = (await odList([...base, sd.name])).filter(x => x.file).sort(newest), eAll = (await odList([...base, ed.name])).filter(x => x.file).sort(newest);
-  const sTabs = sAll.filter(x => isTabF(x.name)).slice(0, 5), evFiles = eAll.filter(x => okEvF(x.name)).slice(0, 10);
-  if (!sTabs.length) throw new Error("No Excel/CSV file found in " + where + "/" + sd.name);
-  if (!evFiles.length) throw new Error("No usable evidence file (Excel, CSV, PDF, image or text) in " + where + "/" + ed.name);
-  const ignored = [...sAll.filter(x => !isTabF(x.name)).map(x => x.name), ...eAll.filter(x => !okEvF(x.name)).map(x => x.name)];
-  const sample = toTable(sTabs[0].name, await odGet(sTabs[0])), extraSamples = [];
-  for (const f of sTabs.slice(1)) extraSamples.push(toTable(f.name, await odGet(f)));
+}
+function classifyFiles(files) {
+  const sDir = n => /sample/i.test(n) && !/evidence/i.test(n), eDir = n => /evidence/i.test(n) && !/sample/i.test(n);
+  files = files.slice().sort((a, b) => String(b.it.lastModifiedDateTime).localeCompare(String(a.it.lastModifiedDateTime)));
+  let samples = [], evid = [], ignored = [], rest = [], guessed = false;
+  for (const f of files) {
+    const n = f.it.name;
+    if (f.dirs.some(sDir)) { if (isTabF(n)) samples.push(f); else ignored.push(n); }
+    else if (f.dirs.some(eDir)) { if (okEvF(n)) evid.push(f); else ignored.push(n); }
+    else rest.push(f);
+  }
+  const restTab = rest.filter(f => isTabF(f.it.name));
+  samples = samples.concat(restTab.filter(f => /sample/i.test(f.it.name)));
+  if (!samples.length && restTab.length) {   // no file is named "Sample": best guess = first Excel/CSV that does not look like evidence
+    samples = [restTab.find(f => !/grn|invoice|receipt|evidence|statement|confirmation|bank/i.test(f.it.name)) || restTab[0]]; guessed = true;
+  }
+  const used = new Set(samples.map(f => f.it.id));
+  for (const f of rest) if (!used.has(f.it.id)) { if (okEvF(f.it.name)) evid.push(f); else ignored.push(f.it.name); }
+  return { samples: samples.slice(0, 5).map(f => f.it), evid: evid.slice(0, 20).map(f => f.it), ignored, guessed };
+}
+async function resolveFiles(base, L, want, label) {
+  let periods = hasSampleEvidence(L) ? [] : periodsOf(L);
+  const parsed = periods.filter(p => p.key > 0); if (parsed.length) periods = parsed;
+  const tryBase = async (parts, period) => {
+    const files = []; await collectFiles(parts, [], 0, files);
+    const where = parts.join("/"), at = (odRoot || "") + "/" + where, seen = files.map(f => (f.dirs.length ? f.dirs.join("/") + "/" : "") + f.it.name);
+    const list = seen.slice(0, 8).join(", ") + (seen.length > 8 ? ", ... (+" + (seen.length - 8) + " more)" : "");
+    if (!files.length) return { fail: "no files found in " + at };
+    const c = classifyFiles(files);
+    if (!c.samples.length) return { fail: "no Excel/CSV sample file in " + at + " (found: " + list + ")" };
+    if (!c.evid.length) return { fail: "no usable evidence file (Excel, CSV, PDF, image or text) in " + at + " (found: " + list + ")" };
+    const sig = crypto.createHash("md5").update(period + "|" + [...c.samples, ...c.evid].map(x => x.id + ":" + x.lastModifiedDateTime).sort().join(",")).digest("hex");
+    return { ok: { base: parts, where, period, samples: c.samples, evid: c.evid, ignored: c.ignored, guessed: c.guessed, sig } };
+  };
+  if (!periods.length) { const r = await tryBase(base, ""); return r.ok || { skipped: label + ": " + r.fail }; }
+  if (want) {
+    const ch = periods.find(x => x.name === want || nm(x.name) === nm(want));
+    if (!ch) return { skipped: "Period '" + want + "' was not found inside '" + label + "'. Available: " + periods.map(x => x.name).join(", ") };
+    const r = await tryBase([...base, ch.name], ch.name); return r.ok || { skipped: "[" + ch.name + "] " + label + ": " + r.fail };
+  }
+  const why = [];   // no month chosen: newest month that really has a sample and evidence (empty folders are skipped)
+  for (const p of periods.slice(0, 6)) { const r = await tryBase([...base, p.name], p.name); if (r.ok) return r.ok; why.push(p.name + ": " + r.fail); }
+  return { skipped: "No month folder under '" + label + "' has usable files. Checked " + why.join(" | ") };
+}
+async function loadInputs(R) {
+  const ignored = [...R.ignored];
+  const sample = toTable(R.samples[0].name, await odGet(R.samples[0])), extraSamples = [];
+  for (const f of R.samples.slice(1)) extraSamples.push(toTable(f.name, await odGet(f)));
   const evidence = []; let inlineBytes = 0;
-  for (const f of evFiles) {
+  for (const f of R.evid) {
     const e = extOf(f.name), buf = await odGet(f);
     if (isTabF(f.name)) evidence.push(toTable(f.name, buf));
     else if (e === "txt") evidence.push({ name: f.name, text: buf.toString("utf8") });
     else { inlineBytes += buf.length; if (inlineBytes > 15 * 1024 * 1024) { ignored.push(f.name + " (too large)"); continue; } evidence.push({ name: f.name, inline: { mime: MIMES[e], data: buf.toString("base64") } }); }
   }
-  const ai = await runAI({ prompt, control: b.control || { "Control ID": b.controlId }, sample, extraSamples, evidence });
-  return { process: pf.name, period, folder: (odRoot || "") + "/" + where, sampleFiles: sTabs.map(x => x.name), evidenceFiles: evFiles.map(x => x.name), ignored, ai };
+  return { sample, extraSamples, evidence, ignored };
+}
+async function testPrompt(b) {
+  if (!API_KEY) throw new Error("AI is not configured. Add GEMINI_API_KEY on the server.");
+  const prompt = String(b.prompt || "").trim();
+  if (!prompt) throw new Error("Write the testing prompt first, then click Test prompt.");
+  const { pf, prefix, L } = await processBase(String(b.process || ""));
+  const R = await resolveFiles([...prefix, pf.name], L, String(b.period || "").trim(), pf.name);
+  if (R.skipped) throw new Error(R.skipped);
+  const inp = await loadInputs(R);
+  const ai = await runAI({ prompt, control: b.control || { "Control ID": b.controlId }, sample: inp.sample, extraSamples: inp.extraSamples, evidence: inp.evidence });
+  return { process: pf.name, period: R.period, folder: (odRoot || "") + "/" + R.where, sampleFiles: R.samples.map(x => x.name), evidenceFiles: R.evid.map(x => x.name), ignored: inp.ignored, ai };
 }
 async function runAutoAll(opts) {
   opts = opts || {};
@@ -434,7 +426,7 @@ async function runAutoAll(opts) {
     if (!API_KEY) throw new Error("GEMINI_API_KEY is not set on the server.");
     await msToken(); // fails with a clear message if the Microsoft app is not set up or OneDrive is not connected
     const controls = JSON.parse(state.aglius_controls || "[]");
-    const pd = await processDirs(), ctx = { rootDirs: pd.dirs, prefix: pd.prefix, cache: {} };
+    const pd = await processDirs(), ctx = { rootDirs: pd.dirs, prefix: pd.prefix, cache: {}, ran: 0 };
     for (const c of controls) {
       if (opts.only && c.id !== opts.only) continue;
       if (!c.testingPrompt || !c.process) continue;
@@ -521,7 +513,7 @@ const server = http.createServer(async (req, res) => {
       if (!keyOk && !authOk(req)) return send(res, 401, { error: "Not allowed" });
       if (mode !== "auto") return send(res, 409, { error: "Manual mode is on, so automatic testing is off. Switch to Automatic mode first." });
       if (autoRunning) return send(res, 200, { started: false, running: true });
-      runAutoAll({ now: u.searchParams.get("now") === "1", force: u.searchParams.get("force") === "1", only: u.searchParams.get("control") || "", trigger: keyOk ? "scheduler" : "manual" }).catch(e => console.error(e));
+      runAutoAll({ now: u.searchParams.get("now") === "1", force: u.searchParams.get("force") === "1", period: u.searchParams.get("period") || "", only: u.searchParams.get("control") || "", trigger: keyOk ? "scheduler" : "manual" }).catch(e => console.error(e));
       return send(res, 202, { started: true });
     }
     if (!authOk(req)) { res.writeHead(200, { "Content-Type": "text/html" }); return res.end(LOGIN); }
