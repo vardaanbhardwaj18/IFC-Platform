@@ -1089,7 +1089,11 @@ async function resetAll(){
  controls=[];events=[];localStorage.removeItem("aglius_processes");localStorage.removeItem("aglius_rcm_files");localStorage.removeItem("aglius_rcm_cols");rcmReport=null;
  try{await fetch("/api/auto/clearlog",{method:"POST"})}catch(e){}
  renderAll();pushState();toast("Everything has been reset")}
-function openProcByName(p){let i=procRows().findIndex(r=>r.p===p);if(i>=0)openProcResults(i)}
+function openProcByName(p){
+ let a=vis().filter(x=>x.process===p),cols=ctlCols();
+ document.getElementById("procTitle").textContent=p+" \u00b7 Control Library ("+a.length+" control"+(a.length===1?"":"s")+")";
+ document.getElementById("procBody").innerHTML=a.length?`<div style="overflow-x:auto"><table class="table"><tr>${cols.map(x=>`<th>${esc(x)}</th>`).join("")}</tr>${a.map(c=>{let r=rawOf(c),i=cix(c);return `<tr class="clickable" title="Click to open this control" onclick="if(!event.target.closest('.lt'))openCtlDetail(${i})">${cols.map(x=>`<td>${longCell(r[x],i)}</td>`).join("")}</tr>`}).join("")}</table></div>`:'<div class="empty">No controls in this process yet. Upload an RCM to add controls.</div>';
+ document.getElementById("procBg").classList.add("show")}
 function renderProcList(){let ps=visProcs();document.getElementById("procList").innerHTML=ps.map(p=>`<div class="process-mini clickable" role="button" tabindex="0" data-proc="${esc(p)}" title="Click to see controls and results" onclick="openProcByName(this.dataset.proc)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}">${esc(p)}</div>`).join("")||`<div class="process-mini">${ownerScoped()?"No processes assigned":"None yet"}</div>`}
 /* ---- Saved testing prompts: kept separately, so Reset and Reset All never erase them ---- */
 function getPrompts(){try{return JSON.parse(localStorage.getItem("aglius_prompts"))||{}}catch(e){return{}}}
