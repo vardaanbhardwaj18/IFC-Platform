@@ -145,13 +145,13 @@ tr.clickable{cursor:pointer}tr.clickable:hover td{background:#faf7ee}
 <style id="dsLayer">
 /* ===== Dashboard design layer: calm, one font, light lines, quiet colour ===== */
 body{background-image:none;background-color:#f6f5f1}
-.top{background:rgba(246,245,241,.94);border-bottom:1px solid #e6e3d9;padding:18px 40px 14px}
+.top{background:rgba(246,245,241,.94);border-bottom:1px solid #e1e6ee;padding:18px 40px 14px}
 .title{font-family:inherit;font-size:20px;font-weight:600;letter-spacing:-.005em;color:#1b2330}
 .sub{font-size:12px;letter-spacing:.01em;text-transform:none;color:#8a919c;margin-top:3px}
-.rolebox{background:#fff;border-color:#e6e3d9;border-radius:8px;font-size:12px;letter-spacing:0;text-transform:none;color:#8a919c}
+.rolebox{background:#fff;border-color:#e1e6ee;border-radius:8px;font-size:12px;letter-spacing:0;text-transform:none;color:#8a919c}
 .rolebox select{padding-right:24px}.avatar{border-radius:6px;background:#eceae1;color:#4a5160;font-family:inherit;font-weight:600}
 /* header band */
-.dash .dx-hero{background:#fff;color:#1b2330;border:1px solid #e8e5db;border-radius:10px;padding:20px 24px;margin-bottom:14px;box-shadow:none}
+.dash .dx-hero{background:#fff;color:#1b2330;border:1px solid #e3e8f0;border-radius:10px;padding:20px 24px;margin-bottom:14px;box-shadow:none}
 .dash .dx-hero h2{font-family:inherit;font-size:18px;font-weight:600;margin:0 0 5px;color:#1b2330;letter-spacing:0}
 .dash .dx-hero p{margin:0;font-size:13px;color:#6b7280}.dash .dx-hero p b{font-weight:600;color:#3b4350}
 .dash .dx-ring{--p:0;position:relative;width:84px;min-width:84px;height:84px;border:0;border-radius:50%;background:conic-gradient(#4a8a6d calc(var(--p)*1%),#ece9df 0);display:grid;place-content:center}
@@ -160,63 +160,115 @@ body{background-image:none;background-color:#f6f5f1}
 .dash .dx-ring b{font-size:17px;font-weight:600;color:#1b2330;line-height:1.1}.dash .dx-ring span{font-size:9.5px;line-height:1.15;max-width:60px;color:#8a919c;letter-spacing:.01em;text-transform:none}
 /* KPI tiles */
 .dash .dx-tiles{gap:12px;margin-bottom:14px}
-.dash .dx-tile{background:#fff;border:1px solid #e8e5db;border-radius:10px;padding:14px 16px;box-shadow:none}
-.dash .dx-tile:hover{transform:none;box-shadow:none;border-color:#cdc9bb;background:#fdfdfb}
+.dash .dx-tile{background:#fff;border:1px solid #e3e8f0;border-radius:10px;padding:14px 16px;box-shadow:none}
+.dash .dx-tile:hover{transform:none;box-shadow:none;border-color:#cdc9bb;background:#fbfcfe}
 .dash .dx-l{display:flex;align-items:center;gap:7px;font-size:12px;text-transform:none;letter-spacing:0;color:#6b7280;font-weight:400}
 .dash .dx-l:before{content:"";width:6px;height:6px;border-radius:50%;background:var(--c);opacity:.85;flex:none}
 .dash .dx-v{font-family:inherit;font-size:26px;font-weight:500;color:#1b2330;margin:6px 0 2px;line-height:1.15;font-variant-numeric:tabular-nums}
 .dash .dx-s{font-size:12px;color:#8a919c}
 /* section boxes + headers */
-.dash .panel{background:#fff;border:1px solid #e8e5db;border-radius:10px;box-shadow:none;padding:20px 22px;margin-bottom:14px}
+.dash .panel{background:#fff;border:1px solid #e3e8f0;border-radius:10px;box-shadow:none;padding:20px 22px;margin-bottom:14px}
 .dash .panel:hover{box-shadow:none}
 .dash .panel h3{font-family:inherit;font-size:14px;font-weight:600;letter-spacing:0;color:#1b2330;border:0;padding:0;margin:0 0 14px}
 .dash .panel h3+.muted{margin:-8px 0 14px!important;font-size:12px;color:#8a919c}
 .dash .ar-top h3,.dash .toolbar h3{margin:0 0 2px}.dash .toolbar{justify-content:space-between;margin-bottom:12px}
 .dash .toolbar .muted{font-size:12px;color:#8a919c}
 .dash .dx-grid{gap:14px;margin-bottom:14px}.dash .dx-grid .panel{margin:0}
-.dash .cx-head{margin:0 0 16px;padding:0 0 14px;border-bottom:1px solid #eceae2;align-items:center}
+.dash .cx-head{margin:0 0 16px;padding:0 0 14px;border-bottom:1px solid #e8ecf2;align-items:center}
 .dash .cx-head h2{font-family:inherit;font-size:16px;font-weight:600;color:#1b2330}
 .dash .cx-head span{font-size:12px;letter-spacing:0;text-transform:none;color:#8a919c}
 .dash .cx-live{font-size:11.5px;font-weight:500;letter-spacing:.01em;color:#6b7280}.dash .cx-live:before{width:6px;height:6px;border-radius:50%;background:#4a8a6d}
 /* tables */
-.dash .table th{position:sticky;top:0;background:#fff;font-size:11.5px;text-transform:none;letter-spacing:0;color:#8a919c;font-weight:500;border:0;border-bottom:1px solid #eceae2;padding:8px 12px;text-align:left}
-.dash .table td{border:0;border-top:1px solid #f1efe8;padding:11px 12px;font-size:13px;color:#2b3340}
-.dash .table tr:first-child+tr td{border-top:0}.dash .table tr:hover td{background:#fafaf6}
+.dash .table th{position:sticky;top:0;background:#fff;font-size:11.5px;text-transform:none;letter-spacing:0;color:#8a919c;font-weight:500;border:0;border-bottom:1px solid #e8ecf2;padding:8px 12px;text-align:left}
+.dash .table td{border:0;border-top:1px solid #edf0f5;padding:11px 12px;font-size:13px;color:#2b3340}
+.dash .table tr:first-child+tr td{border-top:0}.dash .table tr:hover td{background:#f7f9fc}
 .dash .table td b{font-weight:500;color:#1b2330}
-.dash .table td:first-child{white-space:nowrap}.dash .tag{white-space:nowrap;background:#f3f1ea!important;border:0;color:#4a5160!important;border-radius:5px;padding:2px 8px;font-size:11.5px;letter-spacing:0;text-transform:none;font-weight:500}
+.dash .table td:first-child{white-space:nowrap}.dash .tag{white-space:nowrap;background:#eef1f6!important;border:0;color:#4a5160!important;border-radius:5px;padding:2px 8px;font-size:11.5px;letter-spacing:0;text-transform:none;font-weight:500}
 .dash .pill{display:inline-flex;align-items:center;gap:6px;padding:0;border-radius:0;background:none!important;font-size:12.5px;font-weight:500;letter-spacing:0;text-transform:none;color:#3b4350!important;white-space:nowrap}
 .dash .pill:before{content:"";width:6px;height:6px;border-radius:50%;flex:none;background:#b6bbc4}
 .dash .pill.pass:before{background:#4a8a6d}.dash .pill.fail:before{background:#c0574f}.dash .pill.pending:before{background:#c9a24d}.dash .pill.warn:before{background:#d08a45}.dash .pill.info:before{background:#aab0ba}
 /* buttons + inputs: outline only */
 .dash .btn{border-radius:6px;font-weight:500;letter-spacing:0;box-shadow:none}
-.dash .btn.primary{background:#fff;color:#1b2330;border:1px solid #bfbbad}.dash .btn.primary:hover{background:#f3f2ec}
-.dash .btn.secondary{background:#fff;color:#2b3340;border:1px solid #dcd9ce}.dash .btn.secondary:hover{background:#f6f5ef}
+.dash .btn.primary{background:#fff;color:#1b2330;border:1px solid #b6c0d0}.dash .btn.primary:hover{background:#f3f2ec}
+.dash .btn.secondary{background:#fff;color:#2b3340;border:1px solid #d5dce7}.dash .btn.secondary:hover{background:#f6f5ef}
 .dash .btn:not(:disabled):hover,.dash .sbtn:not(:disabled):hover{transform:none;box-shadow:none}
-.dash .sbtn{border:1px solid #dcd9ce;background:#fff;color:#2b3340;border-radius:6px;font-weight:500}.dash .sbtn:hover{background:#f6f5ef}
-.dash .pc-btn{border-color:#dcd9ce;color:#2b3340;font-weight:500;border-radius:6px}.dash .pc-n{background:#f6e4e2;color:#a1362f}
-.dash select{border:1px solid #dcd9ce!important;border-radius:6px!important;font-weight:500!important;font-size:12.5px;color:#2b3340;background-color:#fff}
+.dash .sbtn{border:1px solid #d5dce7;background:#fff;color:#2b3340;border-radius:6px;font-weight:500}.dash .sbtn:hover{background:#f6f5ef}
+.dash .pc-btn{border-color:#d5dce7;color:#2b3340;font-weight:500;border-radius:6px}.dash .pc-n{background:#f6e4e2;color:#a1362f}
+.dash select{border:1px solid #d5dce7!important;border-radius:6px!important;font-weight:500!important;font-size:12.5px;color:#2b3340;background-color:#fff}
 /* charts */
-.dash .dx-proc{padding:10px 8px;border-radius:8px;grid-template-columns:1fr 130px 44px}.dash .dx-proc:hover{background:#faf9f4}
+.dash .dx-proc{padding:10px 8px;border-radius:8px;grid-template-columns:1fr 130px 44px}.dash .dx-proc:hover{background:#f7f9fc}
 .dash .dx-pn b{font-weight:500;color:#1b2330}.dash .dx-pn .muted{font-size:12px;color:#8a919c}
-.dash .dx-stack{height:6px;background:#eceae2;border-radius:3px}.dash .dx-stack span{opacity:.8}
+.dash .dx-stack{height:6px;background:#e8ecf2;border-radius:3px}.dash .dx-stack span{opacity:.8}
 .dash .dx-pr{font-size:12.5px;font-weight:500;color:#3b4350}
-.dash .dx-track{background:#eceae2;height:8px;border-radius:4px;overflow:hidden}
+.dash .dx-track{background:#e8ecf2;height:8px;border-radius:4px;overflow:hidden}
 .dash .bar-fill{border-radius:4px!important;opacity:.8}
 .dash svg circle{stroke-width:14px;opacity:.88}.dash svg text{font-family:inherit;font-weight:500}
-.dash .legend-row{padding:9px 4px;border-bottom:1px solid #f1efe8;font-size:13px;min-width:230px}.dash .legend-row i{width:8px;height:8px;border-radius:50%}
+.dash .legend-row{padding:9px 4px;border-bottom:1px solid #edf0f5;font-size:13px;min-width:230px}.dash .legend-row i{width:8px;height:8px;border-radius:50%}
 .dash .legend-row b{font-weight:500}.dash .legend-row em{font-family:inherit;font-size:12px;color:#8a919c}
 /* lists */
-.dash .dx-ins{background:none;border:0;border-top:1px solid #f1efe8;border-radius:0;padding:10px 2px;margin:0;font-size:13px;line-height:1.5;color:#3b4350}.dash .dx-ins:first-of-type{border-top:0}
-.dash .dx-todo{padding:11px 0;border-bottom:1px solid #f1efe8}.dash .dx-todo:last-child{border-bottom:0}
-.dash .dx-feed>div{padding:10px 0;border-bottom:1px solid #f1efe8;font-size:13px}.dash .dx-feed>div:last-child{border-bottom:0}
+.dash .dx-ins{background:none;border:0;border-top:1px solid #edf0f5;border-radius:0;padding:10px 2px;margin:0;font-size:13px;line-height:1.5;color:#3b4350}.dash .dx-ins:first-of-type{border-top:0}
+.dash .dx-todo{padding:11px 0;border-bottom:1px solid #edf0f5}.dash .dx-todo:last-child{border-bottom:0}
+.dash .dx-feed>div{padding:10px 0;border-bottom:1px solid #edf0f5;font-size:13px}.dash .dx-feed>div:last-child{border-bottom:0}
 .dash .dx-feed i{width:6px;height:6px;background:#b6bbc4;margin-top:7px}.dash .dx-feed .t{font-size:12px;color:#8a919c}
 .dash .empty{border:0;background:none;padding:28px 10px;color:#8a919c;font-size:13px}
 /* legacy cards + period bar */
-.dash .card,.dash .process-card{background:#fff;border:1px solid #e8e5db;border-radius:10px;box-shadow:none}.dash .process-card:hover{transform:none;box-shadow:none;border-color:#cdc9bb}
+.dash .card,.dash .process-card{background:#fff;border:1px solid #e3e8f0;border-radius:10px;box-shadow:none}.dash .process-card:hover{transform:none;box-shadow:none;border-color:#cdc9bb}
 .dash .card .label{font-size:12px;text-transform:none;letter-spacing:0;color:#6b7280;font-weight:400}.dash .card .value{font-family:inherit;font-size:26px;font-weight:500;letter-spacing:0}
-#periodBar{background:#fff;border:1px solid #e8e5db;border-radius:10px;padding:10px 16px;font-size:12.5px;color:#6b7280;margin:0 0 14px}
+#periodBar{background:#fff;border:1px solid #e3e8f0;border-radius:10px;padding:10px 16px;font-size:12.5px;color:#6b7280;margin:0 0 14px}
 #periodBar .pl{font-size:12px;font-weight:500;letter-spacing:0;color:#6b7280;text-transform:none}
-#periodBar select{border-color:#dcd9ce;border-radius:6px;font-weight:500;color:#2b3340}
+#periodBar select{border-color:#d5dce7;border-radius:6px;font-weight:500;color:#2b3340}
+</style>
+<style id="dsLayer2">
+/* ===== Look & feel: Arial throughout, soft cool palette, gently tinted section boxes ===== */
+:root{--serif:Arial,Helvetica,sans-serif;--brass:#86a9dd;--bg:#f3f5f9;--line:#e1e6ee;--ink2:#1f2b40}
+html,body,button,input,select,textarea,h1,h2,h3,h4,h5,.title,.brand{font-family:Arial,Helvetica,sans-serif}
+body{background-color:#f3f5f9;color:#1f2937}
+.dash svg text,.dash svg tspan{font-family:Arial,Helvetica,sans-serif}
+.top{background:rgba(243,245,249,.94);border-bottom:1px solid #e1e6ee}
+.title{font-weight:700;color:#1f2b40}
+/* sidebar: soft navy with a gentle blue accent */
+.shell .sidebar{background:#1b2539;border-right:1px solid rgba(255,255,255,.04)}
+body #sbFoot{background:#1b2539;border-top:1px solid rgba(255,255,255,.08);border-right:1px solid rgba(255,255,255,.04)}
+.shell .brand{border-bottom:1px solid rgba(255,255,255,.1);font-weight:700;letter-spacing:.12em;color:#eef3fb}
+.shell .brand i{color:#9dbbe6}.shell .brand .logo{border-radius:6px;border-color:#86a9dd}.shell .brand .logo svg{stroke:#9dbbe6}
+.shell .nav{border-radius:8px;color:#b4bfd1}.shell .nav:hover{background:rgba(255,255,255,.06);color:#fff}
+.shell .nav.active{background:rgba(134,169,221,.16);border-left-color:#86a9dd;color:#fff}.shell .nav.active .ico{color:#a9c4ea}
+.shell .nav-section{color:#7f8da6;border-top-color:rgba(255,255,255,.08)}
+.process-mini{border-left-color:rgba(255,255,255,.1);color:#97a3b8}.process-mini:hover,.process-mini.clickable:hover{border-left-color:#86a9dd;color:#fff}
+.sbBtn{border-radius:6px;border-color:rgba(255,255,255,.18)}.sbBtn:hover:not(:disabled){border-color:#86a9dd}
+#entSel{background-color:#e9eef6;border-radius:6px}
+/* hero + tiles */
+.dash .dx-hero{background:linear-gradient(120deg,#f4f7fd 0%,#eef7f5 100%);border-color:#dbe6f1}
+.dash .dx-ring:before{background:#f4f8fb}
+.dash .dx-tile{background:color-mix(in srgb,var(--c) 5%,#fff);border-color:color-mix(in srgb,var(--c) 18%,#fff)}
+.dash .dx-tile:hover{background:color-mix(in srgb,var(--c) 8%,#fff);border-color:color-mix(in srgb,var(--c) 38%,#fff)}
+.dash .dx-v{color:color-mix(in srgb,var(--c) 82%,#1f2937)}
+/* section boxes: soft tint, matching border, pale top accent */
+.dash .panel{--pb:#fff;--pa:#d5dce7;background:var(--pb);border-color:#e3e8f0;box-shadow:inset 0 3px 0 var(--pa)}
+.dash .panel:hover{box-shadow:inset 0 3px 0 var(--pa)}
+.dash .tone-b{--pb:#f5f8fd;--pa:#bccfeb;border-color:#d9e4f3}
+.dash .tone-g{--pb:#f3faf6;--pa:#a9d3bf;border-color:#d3e8dc}
+.dash .tone-a{--pb:#fdf9f0;--pa:#e6d29c;border-color:#efe3c6}
+.dash .tone-r{--pb:#fcf5f5;--pa:#e6b7b4;border-color:#f0d9d8}
+.dash .tone-l{--pb:#f7f5fc;--pa:#c9c0e8;border-color:#e1dcf2}
+.dash .panel h3{color:#1f2b40;font-weight:700}
+#autoPanel.panel{border-color:#d9e4f3;box-shadow:inset 0 3px 0 #bccfeb}
+/* lines and chips adapt to whichever tint they sit on */
+.dash .table th{background:var(--pb,#fff);color:#7b8597;border-bottom:1px solid rgba(31,41,55,.1)}
+.dash .table td{border-top:1px solid rgba(31,41,55,.07)}
+.dash .table tr:hover td,.ad-t tr:hover td{background:rgba(255,255,255,.65)}
+.ad-t td{border-top:1px solid rgba(31,41,55,.07)}.ad-t th{border-bottom:1px solid rgba(31,41,55,.1)}
+.dash .tag{background:rgba(31,41,55,.06)!important;color:#3f4a5c!important}
+.dash .legend-row,.dash .dx-todo,.dash .dx-feed>div{border-bottom-color:rgba(31,41,55,.08)}
+.dash .dx-ins{border-top-color:rgba(31,41,55,.08);color:#364152}
+.dash .dx-stack,.dash .dx-track{background:rgba(31,41,55,.08)}
+.ad-strip,.ad-g{border-color:rgba(31,41,55,.09)}
+.dash .cx-head{border-bottom-color:rgba(31,41,55,.09)}
+.dash .cx-head h2{color:#1f2b40}
+.dash .empty{color:#8791a3}
+#periodBar{background:#f5f8fd;border-color:#d9e4f3}
+.dash .btn.primary,.dash .sbtn.pri,#autoPanel .sbtn.pri{border-color:#9db4d6;color:#1f2b40}
+.dash .btn.primary:hover,.dash .sbtn.pri:hover,#autoPanel .sbtn.pri:hover{background:#eef3fb}
 </style>
 </head>
 <body>
@@ -405,7 +457,7 @@ function fbRows(){var out=[];vis().forEach(function(v){var c=v.__src||v,ps=arPer
 function ownerFeedbackPanel(){
  if(document.getElementById("role").value!=="Control Owner")return"";
  let l=fbRows(),need=l.filter(x=>x.need).length,pend=l.filter(x=>x.ap.status==="Pending Approval").length;
- return `<div class="panel ar-dash"><div class="ar-top"><h3>Approver Feedback</h3><span class="muted" style="font-size:12px">${need?`<b style="color:#8e342d">${need} need your response</b>`:"Nothing needs your response"}${pend?` · ${pend} awaiting approver`:""}</span></div>${l.length?`<div style="overflow:auto;max-height:420px"><table class="table"><tr><th>Control</th><th>Process</th><th>Period</th><th>Approver Status</th><th>Comment</th><th>Post Comment</th><th></th></tr>${l.map(x=>{let a=x.ap,pe=encodeURIComponent(x.p),n=String(a.note||""),oc=(x.c.approvalLog||[]).filter(z=>z.status==="Owner Comment").length;return `<tr><td><b>${esc(x.c.id)}</b></td><td><span class="tag">${esc(x.c.process)}</span></td><td>${x.p?`<span class="tag" style="background:#efe9d8;color:#5a4a22">${esc(x.p)}</span>`:'<span class="muted">—</span>'}</td><td>${apvPill(a.status)}</td><td style="white-space:normal" title="${esc(n)}">${n?esc(n.slice(0,60))+(n.length>60?"…":""):"—"}</td><td style="white-space:nowrap"><button class="pc-btn" onclick="openPost(${x.i},'${pe}')" title="Write a comment and attach documents for the approver"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 01-11.6 7.1L4 20l1-4.6A8 8 0 1121 12z"/></svg>Post comment${oc?`<span class="pc-n">${oc}</span>`:""}</button></td><td style="white-space:nowrap">${x.latest?`<button class="btn ${x.need?"primary":"secondary"}" style="padding:4px 9px;font-size:11px" onclick="openResp(${x.i},${canRespond(x.c)?"false":"true"})">${canRespond(x.c)?"Respond":"View"}</button>`:`<button class="btn secondary" style="padding:4px 9px;font-size:11px" onclick="arView(${x.i},'${pe}')">Results</button>`}</td></tr>`}).join("")}</table></div>`:'<div class="empty">No approver feedback yet. Auto-approved runs and approver decisions for every process and period will appear here.</div>'}</div>`}
+ return `<div class="panel ar-dash tone-l"><div class="ar-top"><h3>Approver Feedback</h3><span class="muted" style="font-size:12px">${need?`<b style="color:#8e342d">${need} need your response</b>`:"Nothing needs your response"}${pend?` · ${pend} awaiting approver`:""}</span></div>${l.length?`<div style="overflow:auto;max-height:420px"><table class="table"><tr><th>Control</th><th>Process</th><th>Period</th><th>Approver Status</th><th>Comment</th><th>Post Comment</th><th></th></tr>${l.map(x=>{let a=x.ap,pe=encodeURIComponent(x.p),n=String(a.note||""),oc=(x.c.approvalLog||[]).filter(z=>z.status==="Owner Comment").length;return `<tr><td><b>${esc(x.c.id)}</b></td><td><span class="tag">${esc(x.c.process)}</span></td><td>${x.p?`<span class="tag" style="background:#efe9d8;color:#5a4a22">${esc(x.p)}</span>`:'<span class="muted">—</span>'}</td><td>${apvPill(a.status)}</td><td style="white-space:normal" title="${esc(n)}">${n?esc(n.slice(0,60))+(n.length>60?"…":""):"—"}</td><td style="white-space:nowrap"><button class="pc-btn" onclick="openPost(${x.i},'${pe}')" title="Write a comment and attach documents for the approver"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 01-11.6 7.1L4 20l1-4.6A8 8 0 1121 12z"/></svg>Post comment${oc?`<span class="pc-n">${oc}</span>`:""}</button></td><td style="white-space:nowrap">${x.latest?`<button class="btn ${x.need?"primary":"secondary"}" style="padding:4px 9px;font-size:11px" onclick="openResp(${x.i},${canRespond(x.c)?"false":"true"})">${canRespond(x.c)?"Respond":"View"}</button>`:`<button class="btn secondary" style="padding:4px 9px;font-size:11px" onclick="arView(${x.i},'${pe}')">Results</button>`}</td></tr>`}).join("")}</table></div>`:'<div class="empty">No approver feedback yet. Auto-approved runs and approver decisions for every process and period will appear here.</div>'}</div>`}
 /* ===== DASHBOARDS (Owner / Approver / CXO) + Key Insights PDF ===== */
 function cState(c){let r=c.lastRun;if(c.status==="Passed")return"Passed";let clean=false;if(r){if(r.mode==="llm"){let o=(r.ai&&r.ai.overall_result)||"";clean=!r.exceptions&&!/FAIL/i.test(o)&&(r.total>0||/PASS/i.test(o))}else clean=r.exceptions===0&&r.total>0}if(c.status!=="Failed"&&clean)return"Passed";return r||c.status==="Failed"?"Failed":"Not Started"}
 function dashM(){let st={Passed:0,Failed:0,"Not Started":0};vis().forEach(c=>st[cState(c)]++);let ap=s=>vis().filter(c=>c.lastRun&&c.approval&&c.approval.status===s);
@@ -435,14 +487,14 @@ function dxHero(t,s,pct,lab){return `<div class="dx-hero"><div><h2>${t}</h2><p>$
 function ownerHome(){let m=dashM(),t=m.t,pr=procRows(),todo=vis().filter(c=>!c.lastRun).slice(0,6);
  return ``+dxHero("Control Owner Dashboard · "+ownerName(),m.executed+" of "+t+" vis() executed"+(m.need.length?" · <b>"+m.need.length+" need your response</b>":""),pctOf(m.executed,t),"executed")+
  `<div class="dx-tiles">${dxTile("Total Controls",t,"all assigned","#16294a","all")}${dxTile("Executed",m.executed,pctOf(m.executed,t)+"% coverage","#1f6f78","executed")}${dxTile("Passed",m.st.Passed,pctOf(m.st.Passed,t)+"%","#2c7a58","Passed")}${dxTile("Failed",m.st.Failed,m.exc+" exceptions","#b2433b","Failed")}${dxTile("Awaiting Approver",m.await.length,"in approver queue","#a67c2e","await")}${dxTile("Needs My Response",m.need.length,"action required","#8e342d","need")}</div>`+autoPanel()+ownerFeedbackPanel()+
- `<div class="dx-grid"><div class="panel"><h3>Control Status</h3>${dxDonut([["Passed",m.st.Passed,"#2c7a58"],["Failed",m.st.Failed,"#b2433b"],["Not Started",m.st["Not Started"],"#cdc8b8"]],t,t?pctOf(m.st.Passed,t)+"%":"—","pass rate")}</div><div class="panel"><h3>Process Progress</h3>${dxProc(pr)}</div></div>`+
- `<div class="dx-grid"><div class="panel"><h3>Approver Outcomes</h3>${dxDonut([["Approved",m.approved.length,"#2c7a58"],["Awaiting",m.await.length,"#b77a12"],["Sent Back",m.sent.length,"#1f6f78"],["Query",m.query.length,"#16294a"],["Rejected",m.rej.length,"#b2433b"]],m.executed,m.executed?pctOf(m.approved.length,m.executed)+"%":"—","approved")}</div><div class="panel"><h3>Exceptions by Control</h3>${(()=>{let l=vis().filter(c=>c.exceptions>0).sort((x,y)=>y.exceptions-x.exceptions).slice(0,7),mx=Math.max(1,...l.map(c=>c.exceptions));return l.length?l.map(c=>`<div style="display:grid;grid-template-columns:110px 1fr 30px;gap:10px;align-items:center;margin:9px 0;font-size:12px;cursor:pointer" onclick="openFlow(${cix(c)},true)" title="${esc(c.process)}"><div style="text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(c.id)}</div><div class="dx-track"><div class="bar-fill" style="width:${c.exceptions/mx*100}%;min-width:4px;height:100%;background:#b2433b!important"></div></div><b>${c.exceptions}</b></div>`).join(""):'<div class="empty">No exceptions. All executed vis() are clean.</div>'})()}</div></div>`}
+ `<div class="dx-grid"><div class="panel tone-g"><h3>Control Status</h3>${dxDonut([["Passed",m.st.Passed,"#2c7a58"],["Failed",m.st.Failed,"#b2433b"],["Not Started",m.st["Not Started"],"#cdc8b8"]],t,t?pctOf(m.st.Passed,t)+"%":"—","pass rate")}</div><div class="panel tone-b"><h3>Process Progress</h3>${dxProc(pr)}</div></div>`+
+ `<div class="dx-grid"><div class="panel tone-g"><h3>Approver Outcomes</h3>${dxDonut([["Approved",m.approved.length,"#2c7a58"],["Awaiting",m.await.length,"#b77a12"],["Sent Back",m.sent.length,"#1f6f78"],["Query",m.query.length,"#16294a"],["Rejected",m.rej.length,"#b2433b"]],m.executed,m.executed?pctOf(m.approved.length,m.executed)+"%":"—","approved")}</div><div class="panel tone-r"><h3>Exceptions by Control</h3>${(()=>{let l=vis().filter(c=>c.exceptions>0).sort((x,y)=>y.exceptions-x.exceptions).slice(0,7),mx=Math.max(1,...l.map(c=>c.exceptions));return l.length?l.map(c=>`<div style="display:grid;grid-template-columns:110px 1fr 30px;gap:10px;align-items:center;margin:9px 0;font-size:12px;cursor:pointer" onclick="openFlow(${cix(c)},true)" title="${esc(c.process)}"><div style="text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(c.id)}</div><div class="dx-track"><div class="bar-fill" style="width:${c.exceptions/mx*100}%;min-width:4px;height:100%;background:#b2433b!important"></div></div><b>${c.exceptions}</b></div>`).join(""):'<div class="empty">No exceptions. All executed vis() are clean.</div>'})()}</div></div>`}
 function approverHome(){let m=dashM(),t=m.t,pr=procRows(),decided=m.approved.length+m.sent.length+m.query.length+m.rej.length;
  return dxHero("Control Approver Dashboard",m.await.length+" control(s) awaiting your review · "+decided+" decision(s) made",pctOf(decided,m.executed||0),"reviewed")+
  `<div class="dx-tiles">${dxTile("Awaiting Review",m.await.length,"your queue","#a67c2e","await")}${dxTile("Approved",m.approved.length,"","#2c7a58","approved")}${dxTile("Sent Back",m.sent.length,"with owner","#1f6f78","sent")}${dxTile("Queries Raised",m.query.length,"with owner","#16294a","query")}${dxTile("Rejected",m.rej.length,"","#b2433b","rej")}${dxTile("Resubmitted",m.resub.length,"by owners","#8e342d","resub")}</div>`+
- `<div class="panel"><div class="toolbar"><div><h3>Awaiting Your Review</h3><span class="muted">Oldest first</span></div><button class="btn primary" onclick="go('approver')">Open Approver Queue</button></div>${m.await.length?`<div style="overflow-x:auto"><table class="table"><tr><th>Control</th><th>Process</th><th>Result</th><th>Exceptions</th><th>Owner Response</th><th></th></tr>${m.await.slice(0,8).map(c=>{let l=(c.approvalLog||[]).filter(x=>x.status==="Resubmitted").pop();return `<tr><td><b>${esc(c.id)}</b></td><td><span class="tag">${esc(c.process)}</span></td><td>${status(cState(c))}</td><td>${c.exceptions||0}</td><td style="white-space:normal;min-width:160px">${l?esc(l.note||"(documents only)")+filesHtml(l.files):"—"}</td><td><button class="btn secondary" style="padding:4px 9px;font-size:11px" onclick="openFlow(${cix(c)},true)">View</button></td></tr>`}).join("")}</table></div>`:'<div class="empty">Nothing waiting. You are all caught up.</div>'}</div>`+
- `<div class="dx-grid"><div class="panel"><h3>Decision Breakdown</h3>${dxDonut([["Approved",m.approved.length,"#2c7a58"],["Awaiting",m.await.length,"#b77a12"],["Sent Back",m.sent.length,"#1f6f78"],["Query",m.query.length,"#16294a"],["Rejected",m.rej.length,"#b2433b"]],m.executed,m.executed?pctOf(m.approved.length,m.executed)+"%":"—","approved")}</div><div class="panel"><h3>Process Overview</h3><div class="muted" style="margin:-6px 0 12px">Click a process to see its results</div>${dxProc(pr)}</div></div>`+
- `<div class="dx-grid"><div class="panel"><h3>Top Exceptions</h3>${entScope(controls).filter(c=>c.exceptions>0).sort((a,b)=>b.exceptions-a.exceptions).slice(0,6).map(c=>`<div class="dx-todo"><div><b>${esc(c.id)}</b> <span class="tag">${esc(c.process)}</span><div class="muted" style="font-size:12px">${c.exceptions} exception(s) · ${esc(c.approval?c.approval.status:"")}</div></div><button class="btn secondary" style="padding:4px 9px;font-size:11px" onclick="openFlow(${cix(c)},true)">View</button></div>`).join("")||'<div class="empty">No exceptions.</div>'}</div><div class="panel"><h3>Recent Approver Activity</h3>${dxFeed(e=>/Approver|Resubmitted/.test(e.event),8)}</div></div>`}
+ `<div class="panel tone-a"><div class="toolbar"><div><h3>Awaiting Your Review</h3><span class="muted">Oldest first</span></div><button class="btn primary" onclick="go('approver')">Open Approver Queue</button></div>${m.await.length?`<div style="overflow-x:auto"><table class="table"><tr><th>Control</th><th>Process</th><th>Result</th><th>Exceptions</th><th>Owner Response</th><th></th></tr>${m.await.slice(0,8).map(c=>{let l=(c.approvalLog||[]).filter(x=>x.status==="Resubmitted").pop();return `<tr><td><b>${esc(c.id)}</b></td><td><span class="tag">${esc(c.process)}</span></td><td>${status(cState(c))}</td><td>${c.exceptions||0}</td><td style="white-space:normal;min-width:160px">${l?esc(l.note||"(documents only)")+filesHtml(l.files):"—"}</td><td><button class="btn secondary" style="padding:4px 9px;font-size:11px" onclick="openFlow(${cix(c)},true)">View</button></td></tr>`}).join("")}</table></div>`:'<div class="empty">Nothing waiting. You are all caught up.</div>'}</div>`+
+ `<div class="dx-grid"><div class="panel tone-g"><h3>Decision Breakdown</h3>${dxDonut([["Approved",m.approved.length,"#2c7a58"],["Awaiting",m.await.length,"#b77a12"],["Sent Back",m.sent.length,"#1f6f78"],["Query",m.query.length,"#16294a"],["Rejected",m.rej.length,"#b2433b"]],m.executed,m.executed?pctOf(m.approved.length,m.executed)+"%":"—","approved")}</div><div class="panel tone-b"><h3>Process Overview</h3><div class="muted" style="margin:-6px 0 12px">Click a process to see its results</div>${dxProc(pr)}</div></div>`+
+ `<div class="dx-grid"><div class="panel tone-r"><h3>Top Exceptions</h3>${entScope(controls).filter(c=>c.exceptions>0).sort((a,b)=>b.exceptions-a.exceptions).slice(0,6).map(c=>`<div class="dx-todo"><div><b>${esc(c.id)}</b> <span class="tag">${esc(c.process)}</span><div class="muted" style="font-size:12px">${c.exceptions} exception(s) · ${esc(c.approval?c.approval.status:"")}</div></div><button class="btn secondary" style="padding:4px 9px;font-size:11px" onclick="openFlow(${cix(c)},true)">View</button></div>`).join("")||'<div class="empty">No exceptions.</div>'}</div><div class="panel tone-l"><h3>Recent Approver Activity</h3>${dxFeed(e=>/Approver|Resubmitted/.test(e.event),8)}</div></div>`}
 /* ---- Key Insights PDF (no external library) ---- */
 function pdfEsc(s){return String(s).replace(/[^\x20-\x7E]/g,"-").replace(/\\/g,"\\\\").replace(/\(/g,"\\(").replace(/\)/g,"\\)")}
 function pdfWrap(s,n){let l=[],c="";String(s).split(/\s+/).forEach(x=>{if((c+" "+x).trim().length>n){l.push(c);c=x}else c=(c+" "+x).trim()});if(c)l.push(c);return l}
@@ -513,7 +565,7 @@ function renderHome(){let r=document.getElementById("role").value;if(r==="Contro
 /* ---- Automated runs (OneDrive) + background sync ---- */
 async function pollSync(){if(!/^https?:/.test(location.protocol)||_pushT)return;try{let r=await fetch("/api/state");if(!r.ok)return;let st=await r.json(),ch=false;["aglius_controls","aglius_events"].forEach(k=>{if(st[k]&&st[k]!==localStorage.getItem(k))ch=true});if(ch&&!document.querySelector(".modal-bg.show")){["aglius_controls","aglius_events"].forEach(k=>{if(st[k])localStorage.setItem(k,st[k])});controls=load();events=JSON.parse(localStorage.getItem("aglius_events")||"[]");renderAll()}}catch(e){}}
 setInterval(pollSync,10000);
-function autoPanel(){return `<div class="panel ar-dash" id="autoPanel"><div class="ar-top"><h3>Automated Runs</h3><div class="ar-right"><span class="muted" id="autoSub">Checking…</span><div id="autoCtl" class="ar-ctl"></div></div></div><div id="autoBody"></div></div>`}
+function autoPanel(){return `<div class="panel ar-dash tone-b" id="autoPanel"><div class="ar-top"><h3>Automated Runs</h3><div class="ar-right"><span class="muted" id="autoSub">Checking…</span><div id="autoCtl" class="ar-ctl"></div></div></div><div id="autoBody"></div></div>`}
 function arShort(v){var t=String(typeof sdt==="function"?sdt(v):v||"");return t.replace(/^(\d{1,2} \w{3}) \d{2},\s*/,"$1, ").replace(/ (am|pm)$/,"$1")}
 const AR_LBL={passed:"Passed",failed:"Failed",error:"Error",skipped:"Skipped",missing:"Not in drive"};
 function arTs(s){let m=/(\d+)\/(\d+)\/(\d+),?\s*(\d+):(\d+):(\d+)\s*(am|pm)?/i.exec(String(s||""));if(!m)return 0;let h=+m[4]%12;if(/pm/i.test(m[7]||""))h+=12;return new Date(+m[3],+m[2]-1,+m[1],h,+m[5],+m[6]).getTime()}
@@ -632,7 +684,7 @@ function arRunsHtml(){
  let ps=[...new Set(vis().filter(c=>c.testingPrompt&&c.process).map(c=>c.process))].sort(),rows=[];
  vis().forEach(c=>{if(!c.process||(arProc&&c.process!==arProc))return;(c.autoHistory||[]).forEach(h=>{if(h.result==="skipped"||h.result==="missing")return;rows.push({c,h,t:arTs(h.at)})})});
  rows.sort((a,b)=>b.t-a.t);rows=rows.slice(0,10);
- return `<div class="panel"><div class="toolbar"><div><h3>Last 10 Automated Runs</h3><span class="muted">Newest first, with the date and time each run was executed automatically.</span></div><select style="padding:7px 10px;border:1px solid #d5d8de;border-radius:2px" onchange="arProc=this.value;renderAutoRuns()"><option value="">All processes</option>${ps.map(p=>`<option ${p===arProc?"selected":""}>${esc(p)}</option>`).join("")}</select></div>${rows.length?`<div style="overflow-x:auto"><table class="table ar-t"><tr><th>#</th><th>Run date</th><th>Process</th><th>Control</th><th>Sample file</th><th>Result</th><th style="text-align:center">Exceptions</th><th>Routed to</th></tr>${rows.map((x,i)=>`<tr><td>${i+1}</td><td style="white-space:nowrap"><b>${esc(sdt(x.h.at))}</b></td><td><span class="tag">${esc(x.c.process)}</span></td><td><b>${esc(x.c.id)}</b></td><td class="muted" style="font-size:12px;white-space:normal">${esc((x.h.files||[])[0]||"—")}${(x.h.files||[]).length>1?`<div class="ar-sub">+ ${(x.h.files||[]).length-1} evidence file(s)</div>`:""}</td><td>${arPill(x.h.result)}${x.h.result==="error"?`<div class="ar-sub ar-cm">${esc(String(x.h.message||"").slice(0,80))}</div>`:""}</td><td style="text-align:center">${x.h.exceptions==null?"—":x.h.exceptions}</td><td>${esc(x.h.routed||"—")}</td></tr>`).join("")}</table></div>`:'<div class="empty">No automated runs yet for this selection.</div>'}</div>`}
+ return `<div class="panel tone-b"><div class="toolbar"><div><h3>Last 10 Automated Runs</h3><span class="muted">Newest first, with the date and time each run was executed automatically.</span></div><select style="padding:7px 10px;border:1px solid #d5d8de;border-radius:2px" onchange="arProc=this.value;renderAutoRuns()"><option value="">All processes</option>${ps.map(p=>`<option ${p===arProc?"selected":""}>${esc(p)}</option>`).join("")}</select></div>${rows.length?`<div style="overflow-x:auto"><table class="table ar-t"><tr><th>#</th><th>Run date</th><th>Process</th><th>Control</th><th>Sample file</th><th>Result</th><th style="text-align:center">Exceptions</th><th>Routed to</th></tr>${rows.map((x,i)=>`<tr><td>${i+1}</td><td style="white-space:nowrap"><b>${esc(sdt(x.h.at))}</b></td><td><span class="tag">${esc(x.c.process)}</span></td><td><b>${esc(x.c.id)}</b></td><td class="muted" style="font-size:12px;white-space:normal">${esc((x.h.files||[])[0]||"—")}${(x.h.files||[]).length>1?`<div class="ar-sub">+ ${(x.h.files||[]).length-1} evidence file(s)</div>`:""}</td><td>${arPill(x.h.result)}${x.h.result==="error"?`<div class="ar-sub ar-cm">${esc(String(x.h.message||"").slice(0,80))}</div>`:""}</td><td style="text-align:center">${x.h.exceptions==null?"—":x.h.exceptions}</td><td>${esc(x.h.routed||"—")}</td></tr>`).join("")}</table></div>`:'<div class="empty">No automated runs yet for this selection.</div>'}</div>`}
 const AR_CLS={passed:"pass",failed:"fail",error:"fail",skipped:"info",missing:"info"};
 function arPill(r){return `<span class="pill ${AR_CLS[r]||"info"}">${esc(AR_LBL[r]||r||"—")}</span>`}
 /* ===== Automated Runs page: one period filter, one results table (a row per control per period) ===== */
@@ -699,10 +751,10 @@ function renderHomeLegacy(){
  <div class="hero"><h2>IFC Control Environment</h2><p>Live control health, process coverage, exception status and evidence execution overview.</p></div>
  <div class="cards">${kpi("Total Controls",c.total,"teal")}${kpi("Executed",c.executed)}${kpi("Pass Rate",passRate+"%","green")}${kpi("Open Exceptions",c.exc,"red")}</div>
  ${ownerFeedbackPanel()}
- <div class="panel"><div class="toolbar"><div><h3>Process-wise Control Coverage</h3><span class="muted">All processes are visible here. Detailed execution is currently enabled for Inventory and Accounts Payable.</span></div></div><div class="grid3" style="margin-top:14px">${procs.map(p=>{let a=controls.filter(x=>x.process===p), ex=a.reduce((s,x)=>s+x.exceptions,0), pass=a.filter(x=>x.status==="Passed").length; return `<div class="process-card" style="cursor:pointer" title="Click to view results run for this process" onclick="openProcResults(${procs.indexOf(p)})"><b>${p}</b><div class="num">${a.length}</div><span class="muted">Controls · ${pass} passed · ${ex} exceptions</span><div class="muted" style="margin-top:6px;font-size:12px">${a.filter(x=>x.lastRun).length} run · click to view results</div><div class="mini-bar"><span style="width:${a.length?Math.round(pass/a.length*100):0}%"></span></div></div>`}).join("")}</div></div>
- <div class="grid2"><div class="panel"><h3>Control Execution Overview</h3><div class="metric-row"><div class="small"><span class="muted">Coverage</span><b>${executedRate}%</b></div><div class="small"><span class="muted">Passed</span><b>${c.passed}</b></div><div class="small"><span class="muted">Approval Queue</span><b>${c.queue}</b></div><div class="small"><span class="muted">Exception Rate</span><b>${c.executed?Math.round(c.exc/c.executed*100):0}%</b></div></div><br><div class="infoBox"><b>Execution status</b><br>Controls with zero exceptions automatically remain outside the Approver Queue. Controls with exceptions are routed for review.</div></div>
- <div class="panel"><h3>Management Attention</h3>${entScope(controls).filter(x=>x.exceptions).map(x=>`<div class="exception"><b>${x.id} · ${x.process}</b><br>${x.exceptions} exception(s) · ${x.status}</div>`).join("")||'<div class="empty">No open exceptions.</div>'}</div></div>
- <div class="panel"><h3>Recent Control Activity</h3>${events.length?`<table class="table"><tr><th>Control</th><th>Event</th><th>Time</th></tr>${events.slice(-8).reverse().map(e=>`<tr><td><b>${e.id}</b></td><td>${e.event}</td><td>${esc(sdt(e.time))}</td></tr>`).join("")}</table>`:`<div class="empty">No activity yet. Execute a control from the Control Library.</div>`}</div>`
+ <div class="panel tone-b"><div class="toolbar"><div><h3>Process-wise Control Coverage</h3><span class="muted">All processes are visible here. Detailed execution is currently enabled for Inventory and Accounts Payable.</span></div></div><div class="grid3" style="margin-top:14px">${procs.map(p=>{let a=controls.filter(x=>x.process===p), ex=a.reduce((s,x)=>s+x.exceptions,0), pass=a.filter(x=>x.status==="Passed").length; return `<div class="process-card" style="cursor:pointer" title="Click to view results run for this process" onclick="openProcResults(${procs.indexOf(p)})"><b>${p}</b><div class="num">${a.length}</div><span class="muted">Controls · ${pass} passed · ${ex} exceptions</span><div class="muted" style="margin-top:6px;font-size:12px">${a.filter(x=>x.lastRun).length} run · click to view results</div><div class="mini-bar"><span style="width:${a.length?Math.round(pass/a.length*100):0}%"></span></div></div>`}).join("")}</div></div>
+ <div class="grid2"><div class="panel tone-b"><h3>Control Execution Overview</h3><div class="metric-row"><div class="small"><span class="muted">Coverage</span><b>${executedRate}%</b></div><div class="small"><span class="muted">Passed</span><b>${c.passed}</b></div><div class="small"><span class="muted">Approval Queue</span><b>${c.queue}</b></div><div class="small"><span class="muted">Exception Rate</span><b>${c.executed?Math.round(c.exc/c.executed*100):0}%</b></div></div><br><div class="infoBox"><b>Execution status</b><br>Controls with zero exceptions automatically remain outside the Approver Queue. Controls with exceptions are routed for review.</div></div>
+ <div class="panel tone-a"><h3>Management Attention</h3>${entScope(controls).filter(x=>x.exceptions).map(x=>`<div class="exception"><b>${x.id} · ${x.process}</b><br>${x.exceptions} exception(s) · ${x.status}</div>`).join("")||'<div class="empty">No open exceptions.</div>'}</div></div>
+ <div class="panel tone-l"><h3>Recent Control Activity</h3>${events.length?`<table class="table"><tr><th>Control</th><th>Event</th><th>Time</th></tr>${events.slice(-8).reverse().map(e=>`<tr><td><b>${e.id}</b></td><td>${e.event}</td><td>${esc(sdt(e.time))}</td></tr>`).join("")}</table>`:`<div class="empty">No activity yet. Execute a control from the Control Library.</div>`}</div>`
 }
 function openExec(id){go("execute");let c=controls.find(x=>x.id===id);document.getElementById("execute").innerHTML=`<div class="panel"><button class="btn secondary" onclick="go('controls')">← Back</button><h3 style="margin-top:15px">${c.id} · ${c.process}</h3><div class="grid3"><div class="small"><span class="muted">Risk</span><b>${c.risk}</b></div><div class="small"><span class="muted">Evidence Required</span><b>${c.evidence}</b></div><div class="small"><span class="muted">Reconciliation</span><b>${c.type}</b></div></div><br><div class="drop">Select / upload sample and evidence files<br><span class="muted">The POC supplies realistic dummy files for the demonstration.</span></div><div class="file">📄 Source / Sample: <b>${c.process==="Inventory"?"Inventory_System_Sample.xlsx":"AP_System_Extract.xlsx"}</b></div><div class="file">📄 Evidence: <b>${c.process==="Inventory"?"Books_Inventory_Evidence.xlsx":"PO-1001.pdf · GRN-1001.pdf · INV-5001.pdf"}</b></div><button class="btn primary" onclick="reconcile('${id}')">Run AI Reconciliation</button> <button class="btn secondary export" onclick="exportResult('${id}')">Export Result CSV</button><div id="recon"></div></div>`}
 function exportResult(id){
@@ -724,7 +776,7 @@ function exportResult(id){
  let blob=new Blob([rows.join("\n")],{type:"text/csv;charset=utf-8;"}); let a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=`${id}_reconciliation_result.csv`; a.click(); URL.revokeObjectURL(a.href); toast("Reconciliation result CSV exported");
 }
 function reconcile(id){let c=controls.find(x=>x.id===id);let fail=id==="INV-001"||id==="AP-001";c.exceptions=fail?(id==="INV-001"?1:2):0;c.status=fail?"Pending Approval":"Passed";addEvent(id,fail?"AI reconciliation identified exception(s) and routed control to Approver":"AI reconciliation completed — 0 exceptions; control passed");document.getElementById("recon").innerHTML=fail?`<div class="result bad"><h4>⚠ ${c.exceptions} exception(s) detected</h4><div class="exception">${id==="INV-001"?"<b>INV-003 — Quantity mismatch</b><br>System quantity: 150<br>Books quantity: 142<br>Variance: 8 units.":"<b>AP-001 — 3-way/4-way mismatch</b><br>Invoice quantity: 108 vs GRN quantity: 100.<br>Invoice amount: ₹54,00,000 vs PO amount: ₹50,00,000."}</div><p class="muted">The control is now available in the Control Approver queue.</p></div>`:`<div class="result ok"><h4>✓ Control Passed — 0 Exceptions</h4><p>Reconciliation completed successfully. No discrepancy was identified.</p><p class="muted">No Approver action is required. Manager and CXO views have been updated.</p></div>`;renderAll()}
-function renderManager(){let c=counts(), procs=getProcs();document.getElementById("manager").innerHTML=`<div class="cards">${kpi("Total Controls",c.total,"teal")}${kpi("Executed",c.executed)}${kpi("Passed",c.passed,"green")}${kpi("Open Exceptions",c.exc,"red")}</div><div class="grid2"><div class="panel"><h3>Process Performance</h3><table class="table"><tr><th>Process</th><th>Controls</th><th>Passed</th><th>Exceptions</th><th>Status</th></tr>${procs.map(p=>{let a=entScope(controls).filter(x=>x.process===p);return `<tr><td>${p}</td><td>${a.length}</td><td>${a.filter(x=>x.status==="Passed").length}</td><td>${a.reduce((s,x)=>s+x.exceptions,0)}</td><td>${a.length?(a.every(x=>x.status==="Passed")?status("Passed"):status("Review Required")):"—"}</td></tr>`}).join("")}</table></div><div class="panel"><h3>Management Attention</h3>${entScope(controls).filter(x=>x.status==="Pending Approval").map(x=>`<div class="file"><b>${x.id}</b><br><span class="muted">${x.process} · ${x.exceptions} exception(s)</span></div>`).join("")||'<div class="empty">No open items requiring attention.</div>'}</div></div>`}
+function renderManager(){let c=counts(), procs=getProcs();document.getElementById("manager").innerHTML=`<div class="cards">${kpi("Total Controls",c.total,"teal")}${kpi("Executed",c.executed)}${kpi("Passed",c.passed,"green")}${kpi("Open Exceptions",c.exc,"red")}</div><div class="grid2"><div class="panel tone-b"><h3>Process Performance</h3><table class="table"><tr><th>Process</th><th>Controls</th><th>Passed</th><th>Exceptions</th><th>Status</th></tr>${procs.map(p=>{let a=entScope(controls).filter(x=>x.process===p);return `<tr><td>${p}</td><td>${a.length}</td><td>${a.filter(x=>x.status==="Passed").length}</td><td>${a.reduce((s,x)=>s+x.exceptions,0)}</td><td>${a.length?(a.every(x=>x.status==="Passed")?status("Passed"):status("Review Required")):"—"}</td></tr>`}).join("")}</table></div><div class="panel tone-a"><h3>Management Attention</h3>${entScope(controls).filter(x=>x.status==="Pending Approval").map(x=>`<div class="file"><b>${x.id}</b><br><span class="muted">${x.process} · ${x.exceptions} exception(s)</span></div>`).join("")||'<div class="empty">No open items requiring attention.</div>'}</div></div>`}
 function pctOf(n,t){return t?Math.round(n/t*100):0}
 let cxoF="all";
 function cxoSet(v){cxoF=v;renderCxo()}
@@ -754,17 +806,17 @@ function renderCxo(){
  document.getElementById("cxo").innerHTML=`<div class="cx-head"><div><h2>Executive Overview</h2><span>${cxoF==="all"?"All "+pr.length+" process(es)":esc(cxoF)} · ${new Date().toLocaleDateString(undefined,{day:"numeric",month:"long",year:"numeric"})}</span></div><span style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">${sel}<button class="btn secondary" onclick="cxoCsv()">⬇ CSV</button><button class="btn primary" onclick="downloadInsightsPdf()">⬇ Key Insights PDF</button><span class="cx-live">Live data</span></span></div>`+
  dxHero("Control Environment Health",ex+" of "+t+" controls executed · "+m.exc+" open exception(s) · "+m.await.length+" awaiting approver",passRate,"pass rate")+
  `<div class="dx-tiles">${tile("Total Controls",t,"click to list","#16294a","all")}${tile("Passed",m.st.Passed,pctOf(m.st.Passed,t)+"%","#2c7a58","Passed")}${tile("Failed",m.st.Failed,pctOf(m.st.Failed,t)+"%","#b2433b","Failed")}${tile("Not Started",m.st["Not Started"],pctOf(m.st["Not Started"],t)+"%","#8d8a7c","ns")}${tile("Exceptions",m.exc,m.withExc.length+" control(s)","#8e342d","exc")}${tile("Awaiting Approver",m.await.length,"in queue","#a67c2e","await")}</div>`+
- `<div class="dx-grid"><div class="panel"><h3>Control Status</h3><div class="muted" style="margin:-6px 0 12px">Click a slice or legend row to list controls</div>${donut}</div><div class="panel"><h3>Approval Pipeline</h3><div class="muted" style="margin:-6px 0 12px">From execution to approver decision</div>${funnel}</div></div>`+
- `<div class="dx-grid"><div class="panel"><h3>Exceptions by Process</h3><div class="muted" style="margin:-6px 0 12px">Click a bar to focus the whole dashboard</div>${excBars}</div><div class="panel"><h3>Top Exceptions</h3>${top}</div></div>`+
- `<div class="panel"><h3>Process-wise Performance</h3><div class="muted" style="margin:-6px 0 12px">Click a row to focus, click again to reset</div><div style="overflow-x:auto"><table class="table"><tr><th>Process</th><th>Controls</th><th>Passed</th><th>Failed</th><th>Not Started</th><th>Exceptions</th><th>Awaiting</th><th>Pass Rate</th><th></th></tr>${ptab}</table></div></div>`+
- `<div class="dx-grid"><div class="panel"><h3>Key Insights</h3>${ins.map(x=>`<div class="dx-ins">${esc(x)}</div>`).join("")}</div><div class="panel"><h3>Recent Activity</h3>${dxFeed(e=>ids.has(e.id),10)}</div></div>`}
+ `<div class="dx-grid"><div class="panel tone-g"><h3>Control Status</h3><div class="muted" style="margin:-6px 0 12px">Click a slice or legend row to list controls</div>${donut}</div><div class="panel tone-a"><h3>Approval Pipeline</h3><div class="muted" style="margin:-6px 0 12px">From execution to approver decision</div>${funnel}</div></div>`+
+ `<div class="dx-grid"><div class="panel tone-r"><h3>Exceptions by Process</h3><div class="muted" style="margin:-6px 0 12px">Click a bar to focus the whole dashboard</div>${excBars}</div><div class="panel tone-r"><h3>Top Exceptions</h3>${top}</div></div>`+
+ `<div class="panel tone-b"><h3>Process-wise Performance</h3><div class="muted" style="margin:-6px 0 12px">Click a row to focus, click again to reset</div><div style="overflow-x:auto"><table class="table"><tr><th>Process</th><th>Controls</th><th>Passed</th><th>Failed</th><th>Not Started</th><th>Exceptions</th><th>Awaiting</th><th>Pass Rate</th><th></th></tr>${ptab}</table></div></div>`+
+ `<div class="dx-grid"><div class="panel tone-l"><h3>Key Insights</h3>${ins.map(x=>`<div class="dx-ins">${esc(x)}</div>`).join("")}</div><div class="panel tone-l"><h3>Recent Activity</h3>${dxFeed(e=>ids.has(e.id),10)}</div></div>`}
 let adF="all";
 function adSet(v){adF=v;renderAdminDash()}
 function adSetI(i){let p=getProcs()[i];if(p)adSet(adF===p?"all":p)}
 function adL(){let b=entScope(controls);return adF==="all"?b:b.filter(c=>c.process===adF)}
 function adOpen(k){let L=adL(),T={all:["All Controls",L],np:["Controls Missing a Testing Prompt",L.filter(c=>!c.testingPrompt)],wp:["Controls with a Testing Prompt",L.filter(c=>c.testingPrompt)],ex:["Executed Controls",L.filter(c=>c.lastRun)],Passed:["Passed Controls",L.filter(c=>cState(c)==="Passed")],Failed:["Failed Controls",L.filter(c=>cState(c)==="Failed")],ns:["Not Started Controls",L.filter(c=>cState(c)==="Not Started")]},d=T[k];if(d)openList(d[0]+(adF==="all"?"":" · "+adF),d[1])}
 function adDist(L,re,title){let k=null;for(let c of L){k=Object.keys(rawOf(c)).find(x=>re.test(x));if(k)break}if(!k)return"";let m={};L.forEach(c=>{let v=String(rawOf(c)[k]==null?"":rawOf(c)[k]).trim()||"Not specified";m[v]=(m[v]||0)+1});let e=Object.entries(m).sort((a,b)=>b[1]-a[1]).slice(0,7),mx=Math.max(1,...e.map(x=>x[1]));
- return `<div class="panel"><h3>${esc(title||k)}</h3>${e.map(x=>`<div style="display:grid;grid-template-columns:120px 1fr 30px;gap:10px;align-items:center;margin:9px 0;font-size:12px"><div style="text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(x[0])}">${esc(x[0])}</div><div class="dx-track"><div class="bar-fill" style="width:${x[1]/mx*100}%;min-width:4px;height:100%;background:#16294a!important"></div></div><b>${x[1]}</b></div>`).join("")}</div>`}
+ return `<div class="panel tone-b"><h3>${esc(title||k)}</h3>${e.map(x=>`<div style="display:grid;grid-template-columns:120px 1fr 30px;gap:10px;align-items:center;margin:9px 0;font-size:12px"><div style="text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(x[0])}">${esc(x[0])}</div><div class="dx-track"><div class="bar-fill" style="width:${x[1]/mx*100}%;min-width:4px;height:100%;background:#16294a!important"></div></div><b>${x[1]}</b></div>`).join("")}</div>`}
 function renderAdminDash(){let el=document.getElementById("admin-dash");if(!el)return;
  let ps=getProcs();if(adF!=="all"&&!ps.includes(adF))adF="all";
  let L=adL(),files=getRcmFiles(),nf=rcmUploads().length,wp=L.filter(c=>c.testingPrompt).length,np=L.length-wp,ex=L.filter(c=>c.lastRun).length,st={Passed:0,Failed:0,"Not Started":0};L.forEach(c=>st[cState(c)]++);
@@ -778,9 +830,9 @@ function renderAdminDash(){let el=document.getElementById("admin-dash");if(!el)r
  el.innerHTML=`<div class="cx-head"><div><h2>Admin Overview</h2><span>${adF==="all"?"All processes":esc(adF)}</span></div><span style="display:flex;gap:8px">${sel}</span></div>`+
  dxHero("Control Library Health",nf+" RCM file(s) · "+ps.length+" process(es) · "+controls.length+" control(s)",cov,"prompt coverage")+
  `<div class="dx-tiles">${tile("RCM Files",nf,files.length+" upload(s)","#16294a","go('admin-rcm')")}${tile("Processes",ps.length,"click to manage","#1f6f78","go('admin-processes')")}${tile("Controls",L.length,"click to list","#2c7a58","adOpen('all')")}${tile("Prompts Ready",wp,cov+"%","#a67c2e","adOpen('wp')")}${tile("Missing Prompt",np,np?"needs attention":"all set","#b2433b","adOpen('np')")}${tile("Executed",ex,pctOf(ex,L.length)+"% of controls","#8e342d","adOpen('ex')")}</div>`+
- `<div class="dx-grid"><div class="panel"><h3>Controls by Process</h3><div class="muted" style="margin:-6px 0 10px"><i style="display:inline-block;width:9px;height:9px;background:#1f6f78"></i> with prompt &nbsp; <i style="display:inline-block;width:9px;height:9px;background:#cdc8b8"></i> missing</div>${bars}</div><div class="panel"><h3>Testing Prompt Coverage</h3>${dxDonut([["With prompt",wp,"#1f6f78"],["Missing",np,"#cdc8b8"]],L.length,L.length?cov+"%":"—","covered")}<h3 style="margin-top:18px">Execution Status</h3>${dxDonut([["Passed",st.Passed,"#2c7a58"],["Failed",st.Failed,"#b2433b"],["Not Started",st["Not Started"],"#cdc8b8"]],L.length,L.length?pctOf(st.Passed,L.length)+"%":"—","pass rate")}</div></div>`+
+ `<div class="dx-grid"><div class="panel tone-b"><h3>Controls by Process</h3><div class="muted" style="margin:-6px 0 10px"><i style="display:inline-block;width:9px;height:9px;background:#1f6f78"></i> with prompt &nbsp; <i style="display:inline-block;width:9px;height:9px;background:#cdc8b8"></i> missing</div>${bars}</div><div class="panel tone-g"><h3>Testing Prompt Coverage</h3>${dxDonut([["With prompt",wp,"#1f6f78"],["Missing",np,"#cdc8b8"]],L.length,L.length?cov+"%":"—","covered")}<h3 style="margin-top:18px">Execution Status</h3>${dxDonut([["Passed",st.Passed,"#2c7a58"],["Failed",st.Failed,"#b2433b"],["Not Started",st["Not Started"],"#cdc8b8"]],L.length,L.length?pctOf(st.Passed,L.length)+"%":"—","pass rate")}</div></div>`+
  `<div class="dx-grid">${adDist(L,/frequen/i,"Controls by Frequency")||'<div class="panel"><h3>Controls by Frequency</h3><div class="empty">No Frequency column in the RCM.</div></div>'}${adDist(L,/^(control )?(type|nature)|preventive|detective/i,"Controls by Type")||'<div class="panel"><h3>Controls by Type</h3><div class="empty">No Control Type column in the RCM.</div></div>'}</div>`+
- `<div class="dx-grid"><div class="panel"><h3>RCM Uploads</h3>${ft?`<div style="overflow-x:auto"><table class="table"><tr><th>File</th><th>Process</th><th>Controls</th><th>Uploaded</th></tr>${ft}</table></div>`:'<div class="empty">No RCM uploaded yet.</div>'}</div><div class="panel"><h3>Needs Attention</h3>${empty.length?`<div class="dx-ins">No controls yet in: ${empty.map(esc).join(", ")}</div>`:""}${miss.length?`<div class="dx-ins">${np} control(s) have no testing prompt:</div>`+miss.map(c=>`<div class="dx-todo"><div><b>${esc(c.id)}</b> <span class="tag">${esc(c.process)}</span></div></div>`).join("")+`<div style="margin-top:10px"><button class="btn primary" onclick="go('admin-controls')">Add prompts</button></div>`:""}${!empty.length&&!miss.length?'<div class="empty">Everything is set up.</div>':""}</div></div>`}
+ `<div class="dx-grid"><div class="panel tone-l"><h3>RCM Uploads</h3>${ft?`<div style="overflow-x:auto"><table class="table"><tr><th>File</th><th>Process</th><th>Controls</th><th>Uploaded</th></tr>${ft}</table></div>`:'<div class="empty">No RCM uploaded yet.</div>'}</div><div class="panel tone-a"><h3>Needs Attention</h3>${empty.length?`<div class="dx-ins">No controls yet in: ${empty.map(esc).join(", ")}</div>`:""}${miss.length?`<div class="dx-ins">${np} control(s) have no testing prompt:</div>`+miss.map(c=>`<div class="dx-todo"><div><b>${esc(c.id)}</b> <span class="tag">${esc(c.process)}</span></div></div>`).join("")+`<div style="margin-top:10px"><button class="btn primary" onclick="go('admin-controls')">Add prompts</button></div>`:""}${!empty.length&&!miss.length?'<div class="empty">Everything is set up.</div>':""}</div></div>`}
 function renderHistory(){document.getElementById("history").innerHTML=`<div class="panel"><h3>Control Audit Trail</h3><div class="timeline">${evis().length?evis().slice().reverse().map(e=>`<div class="event"><b>${e.id}</b> — ${e.event}<div class="t">${esc(sdt(e.time))}</div></div>`).join(""):`<div class="empty">No events yet.</div>`}</div></div>`}
 function renderAdminProcesses(){
  let ps=getProcObjs(),files=getRcmFiles();
@@ -1333,7 +1385,7 @@ input[type=file]{font-size:12.5px}
 .pc-chip button{border:0;background:#eee9d9;border-radius:50%;width:20px;height:20px;font-size:10px;line-height:20px;padding:0}.pc-chip button:hover{background:#e6c9c5;color:#8e342d}
 
 /* ===== Dashboard Automated Runs: subtle layout (one font, light lines, quiet colour) ===== */
-#autoPanel{padding:20px 24px 10px;background:#fff;border:1px solid #e6e3d9;box-shadow:none;font-family:inherit;font-size:13px;color:#2b3340}
+#autoPanel{padding:20px 24px 10px;background:var(--pb,#fff);border:1px solid #e1e6ee;box-shadow:none;font-family:inherit;font-size:13px;color:#2b3340}
 #autoPanel .ar-top{align-items:center;margin-bottom:14px}
 #autoPanel .ar-top h3{font-family:inherit;font-size:14px;font-weight:600;letter-spacing:0;color:#1b2330;border:0;padding:0;margin:0}
 #autoPanel .ar-right{gap:18px}
@@ -1344,16 +1396,16 @@ input[type=file]{font-size:12.5px}
 #autoPanel .ar-tgl{font-size:12.5px;font-weight:500;gap:8px;color:#6b7280}#autoPanel .ar-tgl span{color:#9aa1ad}#autoPanel .ar-tgl span.on{color:#2b3340}
 #autoPanel .ar-trk{width:34px;height:19px}#autoPanel .ar-trk i{background:#c9ccd3}#autoPanel .ar-trk i:after{width:13px;height:13px;left:3px;top:3px;box-shadow:none}#autoPanel .ar-trk input:checked+i{background:#5b9a7c}#autoPanel .ar-trk input:checked+i:after{left:18px}
 /* buttons: outline only, no solid fills */
-#autoPanel .sbtn{border:1px solid #dcd9ce;background:#fff;color:#2b3340;border-radius:6px;padding:5px 11px;font-size:12px;font-weight:500;letter-spacing:0}
-#autoPanel .sbtn:hover{background:#f6f5ef;border-color:#c9c5b8}
-#autoPanel .sbtn.pri{background:#fff;color:#1b2330;border-color:#c9c5b8}#autoPanel .sbtn.pri:hover{background:#f3f2ec}
+#autoPanel .sbtn{border:1px solid #d5dce7;background:#fff;color:#2b3340;border-radius:6px;padding:5px 11px;font-size:12px;font-weight:500;letter-spacing:0}
+#autoPanel .sbtn:hover{background:#f6f5ef;border-color:#c3cbd8}
+#autoPanel .sbtn.pri{background:#fff;color:#1b2330;border-color:#c3cbd8}#autoPanel .sbtn.pri:hover{background:#f3f2ec}
 #autoPanel .sbtn.quiet{border-color:transparent;color:#6b7280;background:transparent}#autoPanel .sbtn.quiet:hover{background:#f6f5ef;color:#2b3340}
 #autoPanel .sbtn[disabled]{opacity:.4;background:transparent;border-color:transparent;color:#8a919c}
 #autoPanel .sbtn .bd{background:#f6e4e2;color:#a1362f;font-size:10.5px;font-weight:600;min-width:17px;line-height:17px;margin-left:6px}
 /* hint */
 .ad-hint{font-size:12.5px;line-height:1.5;color:#6b7280;background:none;border:0;border-radius:0;padding:0;margin:0 0 16px}.ad-hint b{font-weight:600;color:#3b4350}
 /* summary strip */
-.ad-strip{display:flex;flex-wrap:wrap;gap:0 8px;border:0;border-bottom:1px solid #eceae2;border-radius:0;background:none;margin:0 0 14px;overflow:visible}
+.ad-strip{display:flex;flex-wrap:wrap;gap:0 8px;border:0;border-bottom:1px solid #e8ecf2;border-radius:0;background:none;margin:0 0 14px;overflow:visible}
 .ad-cell{flex:0 0 auto;min-width:118px;border:0;background:none;padding:6px 18px 12px 0;display:flex;flex-direction:column;gap:2px;position:relative;text-align:left;border-radius:0}
 .ad-cell span{display:flex;align-items:center;gap:7px;font-size:12px;letter-spacing:0;text-transform:none;color:#6b7280;font-weight:400}
 .ad-cell span:before{content:"";width:6px;height:6px;border-radius:50%;background:var(--c);opacity:.85;flex:none}
@@ -1363,11 +1415,11 @@ input[type=file]{font-size:12.5px}
 /* filter row */
 .ad-bar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:6px}
 .ad-bar label{display:flex;align-items:center;gap:8px;font-size:12px;text-transform:none;letter-spacing:0;color:#6b7280;font-weight:400}
-.ad-bar select{padding:5px 26px 5px 10px;border:1px solid #dcd9ce;border-radius:6px;background:#fff;font-size:12.5px;color:#2b3340;font-weight:400}
+.ad-bar select{padding:5px 26px 5px 10px;border:1px solid #d5dce7;border-radius:6px;background:#fff;font-size:12.5px;color:#2b3340;font-weight:400}
 .ad-show{font-size:12px;color:#8a919c}.ad-show a{color:#2b3340;font-weight:500}
 /* process groups: hairline sections, no boxes */
 .ad-list{display:flex;flex-direction:column;gap:0;max-height:640px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#d6d3c8 transparent}
-.ad-g{border:0;border-top:1px solid #eceae2;border-radius:0;background:none}.ad-list .ad-g:first-child{border-top:0}
+.ad-g{border:0;border-top:1px solid #e8ecf2;border-radius:0;background:none}.ad-list .ad-g:first-child{border-top:0}
 .ad-g summary{display:flex;align-items:center;gap:10px;padding:14px 2px 10px;cursor:pointer;list-style:none;flex-wrap:wrap}
 .ad-g summary::-webkit-details-marker{display:none}.ad-g summary:hover{background:none;border-radius:0}
 .ad-g summary b{font-size:13.5px;font-weight:600;color:#1b2330}
@@ -1380,10 +1432,10 @@ input[type=file]{font-size:12.5px}
 /* table */
 .ad-tw{overflow-x:auto;border-top:0;margin:0 -8px 6px}
 .ad-t{width:100%;border-collapse:collapse;table-layout:fixed;min-width:860px}.ad-t th:nth-child(1){width:12%}.ad-t th:nth-child(2){width:11%}.ad-t th:nth-child(3){width:14%}.ad-t th:nth-child(4){width:10%}.ad-t th:nth-child(5){width:21%}.ad-t th:nth-child(6){width:13%}.ad-t th:nth-child(7){width:19%}
-.ad-t th{text-align:left;font-size:11.5px;letter-spacing:0;text-transform:none;color:#8a919c;font-weight:500;padding:6px 12px 8px;background:none;white-space:nowrap;border:0;border-bottom:1px solid #eceae2}
-.ad-t td{padding:11px 12px;border:0;border-top:1px solid #f1efe8;vertical-align:middle;font-size:13px;color:#2b3340}
+.ad-t th{text-align:left;font-size:11.5px;letter-spacing:0;text-transform:none;color:#8a919c;font-weight:500;padding:6px 12px 8px;background:none;white-space:nowrap;border:0;border-bottom:1px solid #e8ecf2}
+.ad-t td{padding:11px 12px;border:0;border-top:1px solid #edf0f5;vertical-align:middle;font-size:13px;color:#2b3340}
 .ad-t tr:first-child+tr td{border-top:0}
-.ad-t tr:hover td{background:#fafaf6}
+.ad-t tr:hover td{background:#f7f9fc}
 .ad-t td:first-child b{font-weight:500;color:#1b2330}
 .ad-t tr.passed td:first-child,.ad-t tr.failed td:first-child,.ad-t tr.error td:first-child,.ad-t tr.need td:first-child{box-shadow:none}
 .ad-c{text-align:center}.ad-dash{color:#c3c7cf}
