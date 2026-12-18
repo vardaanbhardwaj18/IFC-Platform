@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>IFC Platform POC</title>
+<title>Internal Financial Controls</title>
 <style>
 :root{--purple:#4f2d7f;--deep:#25153f;--teal:#00a7b5;--bg:#f4f5f8;--text:#20232b;--muted:#69717d;--line:#e5e7ec;--green:#17835b;--red:#c43d47;--amber:#b77a12}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);font-family:Inter,Segoe UI,Arial,sans-serif;color:var(--text)}
@@ -29,7 +29,7 @@ body{background-color:var(--bg);background-image:linear-gradient(rgba(14,26,43,.
 .nav.active{background:rgba(176,138,74,.14);color:#fff;border-left-color:var(--brass);box-shadow:none}
 .nav.active:before{display:none}.nav.active .ico{background:none;box-shadow:none;color:var(--brass)}
 .nav-section{font-size:9.5px;font-weight:700;color:#6f7b8e;letter-spacing:.2em;margin:26px 12px 8px;border-top:1px solid rgba(255,255,255,.08);padding-top:16px}
-.process-mini{padding:6px 12px;border-left:1px solid rgba(255,255,255,.12);margin:0 0 0 14px;color:#8d98aa;font-size:12px}.process-mini:hover{border-left-color:var(--brass);color:#fff;padding-left:12px}
+.process-mini{padding:6px 12px;border-left:1px solid rgba(255,255,255,.12);margin:0 0 0 14px;color:#8d98aa;font-size:12px}.process-mini:hover{border-left-color:var(--brass);color:#fff;padding-left:12px}.process-mini.clickable{cursor:pointer}.process-mini.clickable:hover{background:rgba(255,255,255,.05)}
 .main{padding:0 40px 48px}
 .top{position:sticky;top:0;z-index:20;margin:0 -40px 28px;padding:22px 40px 18px;background:rgba(242,240,234,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--ink)}
 .title{font-family:var(--serif);font-size:28px;font-weight:700;letter-spacing:-.01em;color:var(--ink)}
@@ -1089,7 +1089,8 @@ async function resetAll(){
  controls=[];events=[];localStorage.removeItem("aglius_processes");localStorage.removeItem("aglius_rcm_files");localStorage.removeItem("aglius_rcm_cols");rcmReport=null;
  try{await fetch("/api/auto/clearlog",{method:"POST"})}catch(e){}
  renderAll();pushState();toast("Everything has been reset")}
-function renderProcList(){let ps=visProcs();document.getElementById("procList").innerHTML=ps.map(p=>`<div class="process-mini">${esc(p)}</div>`).join("")||`<div class="process-mini">${ownerScoped()?"No processes assigned":"None yet"}</div>`}
+function openProcByName(p){let i=procRows().findIndex(r=>r.p===p);if(i>=0)openProcResults(i)}
+function renderProcList(){let ps=visProcs();document.getElementById("procList").innerHTML=ps.map(p=>`<div class="process-mini clickable" role="button" tabindex="0" data-proc="${esc(p)}" title="Click to see controls and results" onclick="openProcByName(this.dataset.proc)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}">${esc(p)}</div>`).join("")||`<div class="process-mini">${ownerScoped()?"No processes assigned":"None yet"}</div>`}
 /* ---- Saved testing prompts: kept separately, so Reset and Reset All never erase them ---- */
 function getPrompts(){try{return JSON.parse(localStorage.getItem("aglius_prompts"))||{}}catch(e){return{}}}
 function syncPrompts(){let p=getPrompts(),ch=false;controls.forEach(c=>{if(c.testingPrompt){if(!p[c.id]||p[c.id].prompt!==c.testingPrompt){p[c.id]={...(p[c.id]||{}),process:c.process,prompt:c.testingPrompt,at:new Date().toLocaleString()};ch=true}}else if(p[c.id]&&p[c.id].prompt){c.testingPrompt=p[c.id].prompt}});if(ch)try{localStorage.setItem("aglius_prompts",JSON.stringify(p))}catch(e){}}
