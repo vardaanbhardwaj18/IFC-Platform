@@ -259,6 +259,17 @@ html,body,button,input,select,textarea,h1,h2,h3,h4,h5,.title,.brand{font-family:
 .dash .cx-head{border-bottom-color:rgba(14,26,43,.12)}.dash .cx-head h2{color:#0e1a2b}
 .dash .btn.primary,.dash .sbtn.pri,#autoPanel .sbtn.pri{border-color:#b9ad8c;color:#0e1a2b}
 .dash .btn.primary:hover,.dash .sbtn.pri:hover,#autoPanel .sbtn.pri:hover{background:#f6f0df}
+/* ===== Sidebar: clear sections (Entity / Menu / Processes), same navy + brass theme ===== */
+.sidebar .brand{margin-bottom:6px}
+#entBox{margin:18px 0 6px!important;padding:11px 12px 12px!important;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.09);border-radius:10px}
+#entBox>div:first-child{margin:0 0 7px!important;padding:0;font-size:10px!important;letter-spacing:.16em!important;color:#8d99ae!important}
+#entSel{background:rgba(255,255,255,.07) url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'><path d='M1 1l4 4 4-4' fill='none' stroke='%23aab4c4' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/></svg>") no-repeat right 10px center;color:#e6ebf4;border:1px solid rgba(255,255,255,.16);border-radius:6px;padding:8px 28px 8px 10px;font-size:12.5px}
+#entSel:hover:not(:disabled){background-color:rgba(255,255,255,.11);border-color:#b08a4a}
+.sidebar .nav-section{display:flex;align-items:center;gap:10px;margin:22px 4px 8px;padding:0;border:0;font-size:10px;font-weight:700;letter-spacing:.18em;color:#8d99ae}
+.sidebar .nav-section:after{content:"";flex:1;height:1px;background:rgba(255,255,255,.09)}
+.sidebar #roleNav .nav{margin:2px 0}
+.sidebar #procNav .nav-section{margin-top:26px}
+.sidebar .process-mini{margin:1px 0 1px 8px}
 #periodBar{background:linear-gradient(120deg,#fbf7ea,#f5eed8);border:1px solid #e6dcc0;border-left:4px solid #b08a4a;border-radius:8px;color:#5b6472}
 </style>
 </head>
@@ -405,7 +416,7 @@ function renderRoleNav(){
    "Control Approver":[["home","Dashboard"],["approver","Approver Queue"]],
    "CXO":[["cxo","CXO Dashboard"]]
   }[r];
-  html=nav.map(x=>`<div class="nav ${x[0]===page?"active":""}" data-route="${x[0]}">${x[1]}</div>`).join("");
+  html=`<div class="nav-section">Menu</div>`+nav.map(x=>`<div class="nav ${x[0]===page?"active":""}" data-route="${x[0]}">${x[1]}</div>`).join("");
  }
  const IC=d=>`<span class="ico"><svg viewBox="0 0 24 24">${d}</svg></span>`;
  const ICONS={home:'<path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/>',controls:'<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/>',autoruns:'<path d="M21 12a9 9 0 11-3-6.7"/><path d="M21 4v5h-5"/><path d="M12 8v4l3 2"/>',history:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',approver:'<circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/>',manager:'<path d="M5 20V10M12 20V4M19 20v-7"/>',cxo:'<path d="M12 3v9h9"/><path d="M20.5 15A9 9 0 1111 3.5"/>',"admin-dash":'<path d="M5 20V10M12 20V4M19 20v-7"/>',"admin-roles":'<circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6"/><path d="M17 5v6M14 8h6"/>',"admin-processes":'<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>',"admin-rcm":'<path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 20h16"/>',"admin-controls":'<path d="M4 6h16M4 12h16M4 18h10"/>'};
