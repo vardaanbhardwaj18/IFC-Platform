@@ -389,7 +389,7 @@ function periodKey(n){var s=String(n||"").toLowerCase(),M=["jan","feb","mar","ap
  else if((m=/(\d{1,2})[\s_\-./]*((?:19|20)\d{2})/.exec(s))){mo=+m[1];yr=+m[2]}
  if(yr&&yr<100)yr+=2000;return mo>=1&&mo<=12&&yr?yr*12+mo:0}
 /* every run is stored per period, so a month can be viewed later: c.periodRuns[period] */
-function syncPeriods(){controls.forEach(function(c){var r=c.lastRun,p=r&&r.period;if(!p)return;var a=r.ai||{};(c.periodRuns=c.periodRuns||{})[p]={period:p,at:r.at,status:c.status,exceptions:c.exceptions||0,approval:c.approval?{status:c.approval.status,note:c.approval.note,by:c.approval.by,at:c.approval.at}:null,overall:a.overall_result||"",summary:a.summary||"",ai:{overall_result:a.overall_result||"",summary:a.summary||"",columns:a.columns||[],records:(a.records||[]).slice(0,300),exceptions:(a.exceptions||[]).slice(0,200)},model:r.model||"",total:r.total||(a.records||[]).length,sampleName:r.sampleName||"",evidenceNames:r.evidenceNames||[]}})}
+function syncPeriods(){controls.forEach(function(c){var r=c.lastRun,p=r&&r.period;if(!p)return;var a=r.ai||{};(c.periodRuns=c.periodRuns||{})[p]={period:p,at:r.at,status:c.status,exceptions:c.exceptions||0,approval:c.approval?{status:c.approval.status,note:c.approval.note,by:c.approval.by,at:c.approval.at}:null,overall:a.overall_result||"",summary:a.summary||"",ai:{overall_result:a.overall_result||"",summary:a.summary||"",sample_info:a.sample_info,columns:a.columns||[],records:(a.records||[]).slice(0,300),exceptions:(a.exceptions||[]).slice(0,200)},model:r.model||"",total:r.total||(a.records||[]).length,sampleName:r.sampleName||"",evidenceNames:r.evidenceNames||[]}})}
 function allPeriods(){var set={};controls.forEach(function(c){Object.keys(c.periodRuns||{}).forEach(function(p){set[p]=1});if(c.lastRun&&c.lastRun.period)set[c.lastRun.period]=1});delete set["Period"];delete set["Periods"];return Object.keys(set).sort(function(a,b){return periodKey(b)-periodKey(a)||(a<b?1:-1)})}
 function projectPeriod(c,p){var s=(c.periodRuns||{})[p],o=Object.assign({},c);Object.defineProperty(o,"__src",{value:c,enumerable:false});
  if(s){o.status=s.status||"Pending";o.exceptions=s.exceptions||0;o.approval=s.approval||undefined;
@@ -659,7 +659,7 @@ function openAutoErrors(i,pe){var c=controls[i];if(!c)return;
  var top=(S.isLatest&&a.result==="error")?'<div class="result bad"><h4>Latest run failed with an error</h4><div>'+esc(a.message)+'</div><div class="muted" style="margin-top:4px">'+esc(sdt(a.at||""))+'</div></div><div class="ar-hint"><b>What to do:</b> '+esc(arHint(a.message))+'</div>':"";top=issBox+top;
  var n=bad.length||ex.length||(S.isLatest?(c.exceptions||0):S.snapEx);
  var info='<div class="infoBox" style="margin-bottom:12px;padding:10px 12px;font-size:13px;line-height:1.5">'+(ai.overall_result?'<div><b>Overall result:</b> '+esc(ai.overall_result)+'</div>':'')+(ai.summary?'<div style="margin-top:4px"><b>Summary:</b> '+esc(ai.summary)+'</div>':'')+
-  '<div class="muted" style="margin-top:6px">Sample: '+(esc(S.sample)||"—")+' · Evidence: '+(esc((S.ev||[]).join(", "))||"—")+(S.at?' · Run at '+esc(sdt(S.at)):'')+'</div>'+
+  '<div class="muted" style="margin-top:6px">Sample: '+(esc(S.sample)||"—")+' · Evidence: '+(esc((S.ev||[]).join(", "))||"—")+(S.at?' · Run at '+esc(sdt(S.at)):'')+'</div>'+(ai.sample_info?'<div style="margin-top:4px"><b>'+esc(ssText(ai.sample_info))+'</b></div>':'')+
   (S.prompt?'<details style="margin-top:8px"><summary style="cursor:pointer;font-weight:600;color:#16294a">Testing prompt used for this reconciliation</summary><div style="white-space:pre-wrap;margin-top:6px;padding:8px 10px;background:#fff;border:1px solid #e2dfd3;border-radius:4px;font-size:12.5px">'+esc(S.prompt)+'</div></details>':'')+'</div>';
  var body;
  if(bad.length&&cols.length)body=bad.map(function(r){var k=String(r[cols[0]]==null?"":r[cols[0]]).trim(),e=ex.filter(function(x){return String(x.record==null?"":x.record).trim()===k})[0];return arReconCard(ai,cols,r,e)}).join("");
@@ -1127,7 +1127,7 @@ function sameVal(a,b){let x=Number(String(a).replace(/[,₹$\s]/g,"")),y=Number(
 // If localStorage "aglius_llm_endpoint" is set, the prompt + data are POSTed there instead.
 async function runPrompt(c,sample,evid){
  if(window.AI_ENABLED){
-  let r=await fetch("/api/flow",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({prompt:c.testingPrompt,control:rawOf(c),sample:{name:sample.name,headers:sample.headers,rows:sample.rows},evidence:evid.map(e=>e.type==="pdf"?{name:e.name,text:e.text}:{name:e.name,headers:e.headers,rows:e.rows})})});
+  let r=await fetch("/api/flow",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({prompt:c.testingPrompt,sampleSize:c.sampleSize===undefined?"universe":c.sampleSize,control:rawOf(c),sample:{name:sample.name,headers:sample.headers,rows:sample.rows},evidence:evid.map(e=>e.type==="pdf"?{name:e.name,text:e.text}:{name:e.name,headers:e.headers,rows:e.rows})})});
   let j={};try{j=await r.json()}catch(e){}
   if(!r.ok)throw new Error(j.error||"AI agent returned "+r.status);
   return {at:new Date().toLocaleString(),mode:"llm",model:window.AI_MODEL,prompt:c.testingPrompt,sampleName:sample.name,evidenceNames:evid.map(e=>e.name),ai:j,total:(j.records||[]).length,matched:0,exceptions:(j.exceptions||[]).length,rows:[]};
@@ -1137,22 +1137,23 @@ async function runPrompt(c,sample,evid){
  evid.filter(e=>e.type==="table").forEach(e=>e.rows.forEach(r=>r.forEach(v=>{let k=nrm(v);if(k.length<2)return;if(!idx.has(k))idx.set(k,[]);idx.get(k).push({file:e.name,headers:e.headers,row:r})})));
  let pdfs=evid.filter(e=>e.type==="pdf").map(e=>({name:e.name,text:e.text.toLowerCase()}));
  let out=[];
- sample.rows.forEach((r,n)=>{
+ let _pk=pickSample(sample.rows,c.sampleSize===undefined?"universe":c.sampleSize);
+ _pk.rows.forEach((r,n)=>{
   let key=nrm(r[kc]);if(!key)return;
   let files=new Set(),diffs=[];
   (idx.get(key)||[]).forEach(h=>{files.add(h.file);sample.headers.forEach((sh,ci)=>{if(ci===kc)return;let ei=h.headers.findIndex(x=>nhdr(x)===nhdr(sh));if(ei<0)return;let a=r[ci],b=h.row[ei];if(String(a).trim()!==""&&String(b).trim()!==""&&!sameVal(a,b)&&!diffs.some(d=>d.startsWith(sh+":")))diffs.push(`${sh}: sample ${a} vs evidence ${b} (${h.file})`)})});
   pdfs.forEach(p=>{if(p.text.includes(key))files.add(p.name)});
   let status=!files.size?"Not Found":diffs.length?"Mismatch":"Matched";
-  out.push({row:n+2,key:r[kc],status,files:[...files],notes:status==="Not Found"?"Key not present in any evidence file":diffs.join("; ")});
+  out.push({row:(_pk.info.picked?_pk.info.picked[n]:n+1)+1,key:r[kc],status,files:[...files],notes:status==="Not Found"?"Key not present in any evidence file":diffs.join("; ")});
  });
  let matched=out.filter(x=>x.status==="Matched").length;
- return {at:new Date().toLocaleString(),mode:"local",prompt:c.testingPrompt,keyColumn:sample.headers[kc],sampleName:sample.name,evidenceNames:evid.map(e=>e.name),total:out.length,matched,exceptions:out.length-matched,rows:out.slice(0,300)};
+ return {at:new Date().toLocaleString(),mode:"local",prompt:c.testingPrompt,keyColumn:sample.headers[kc],sampleName:sample.name,evidenceNames:evid.map(e=>e.name),total:out.length,matched,exceptions:out.length-matched,rows:out.slice(0,300),sampleInfo:_pk.info};
 }
 function aiResultHtml(r){
  let j=r.ai||{},cols=j.columns&&j.columns.length?j.columns:(j.records&&j.records[0]?Object.keys(j.records[0]):[]);
  let good=/PASSED/i.test(j.overall_result||"")&&!/FAILED/i.test(j.overall_result||"");
  const cell=v=>{v=String(v==null?"":v);return /^(MATCHED|PASSED)/i.test(v)?`<span class="pill pass">${esc(v)}</span>`:/EXCEPTION|FAILED|NOT FOUND/i.test(v)?`<span class="pill fail">${esc(v)}</span>`:esc(v)||"—"};
- return `<div class="result ${good?"ok":"bad"}"><h4>${esc(j.overall_result||"AI result")}</h4><div class="muted">AI agent${r.model?" ("+esc(r.model)+")":""} · Run at ${esc(sdt(r.at))} · Sample: ${esc(r.sampleName)} · Evidence: ${esc(r.evidenceNames.join(", "))}</div></div>
+ return `<div class="result ${good?"ok":"bad"}"><h4>${esc(j.overall_result||"AI result")}</h4><div class="muted">AI agent${r.model?" ("+esc(r.model)+")":""} · Run at ${esc(sdt(r.at))} · Sample: ${esc(r.sampleName)} · Evidence: ${esc(r.evidenceNames.join(", "))}</div>${j.sample_info?`<div class="muted" style="margin-top:3px"><b>${esc(ssText(j.sample_info))}</b></div>`:""}</div>
  ${j.summary?`<div class="infoBox" style="margin-top:12px">${esc(j.summary)}</div>`:""}
  ${cols.length?`<h3 style="margin:16px 0 8px">Record-level Reconciliation</h3><div class="muted" style="margin:-4px 0 10px">${(j.records||[]).filter(x=>recBad(j,x)).length} exception(s) in ${(j.records||[]).length} record(s). One failed record counts as one exception.</div><div style="overflow-x:auto"><table class="table"><tr>${cols.map(x=>`<th${/\(Sample\)$/.test(x)?' style="background:#e8eef9"':/\(Evidence\)$|^Evidence File$/.test(x)?' style="background:#e6f3f1"':x==="Exception"||x==="Remarks"?' style="background:#fbe9e7"':""}>${esc(x)}</th>`).join("")}</tr>${(j.records||[]).map(rec=>{let bad=recBad(j,rec);return `<tr${bad?' style="background:#fdf1f0"':""}>${cols.map(x=>{let v=rec[x]==null?"":rec[x];if(x==="Remarks"){let ls=String(v).split(/\n/).map(t=>t.trim()).filter(Boolean);return `<td style="min-width:300px;white-space:normal;line-height:1.5;${bad?"color:#8a1f17":"color:#4b5563"}">${ls.length>1||/^•/.test(ls[0]||"")?'<ul style="margin:0;padding-left:16px">'+ls.map(t=>`<li>${esc(t.replace(/^•\s*/,""))}</li>`).join("")+"</ul>":esc(v)||"—"}</td>`}if(x==="Exception")return `<td><span class="pill ${/^y/i.test(v)?"fail":"pass"}">${/^y/i.test(v)?"Yes":"No"}</span></td>`;return `<td style="white-space:normal">${/^NOT FOUND/i.test(String(v))?`<span class="pill fail">${esc(v)}</span>`:esc(v)||"—"}</td>`}).join("")}</tr>`}).join("")}</table></div>`:""}
  <br><button class="btn secondary" onclick="exportFlow()">Export Result CSV</button>`;
@@ -1160,7 +1161,7 @@ function aiResultHtml(r){
 function flowResultHtml(r){
  if(r.mode==="llm")return aiResultHtml(r);
  let ok=r.exceptions===0&&r.total>0;
- return `<div class="result ${r.mode==="llm"||ok?"ok":"bad"}"><h4>${r.mode==="llm"?"AI Result":ok?"✓ No exceptions":"⚠ "+r.exceptions+" exception(s) found"}</h4><div class="muted">Run at ${esc(sdt(r.at))} · Sample: ${esc(r.sampleName)} · Evidence: ${esc(r.evidenceNames.join(", "))}</div></div>
+ return `<div class="result ${r.mode==="llm"||ok?"ok":"bad"}"><h4>${r.mode==="llm"?"AI Result":ok?"✓ No exceptions":"⚠ "+r.exceptions+" exception(s) found"}</h4><div class="muted">Run at ${esc(sdt(r.at))} · Sample: ${esc(r.sampleName)} · Evidence: ${esc(r.evidenceNames.join(", "))}</div>${r.sampleInfo?`<div class="muted" style="margin-top:3px"><b>${esc(ssText(r.sampleInfo))}</b></div>`:""}</div>
  ${r.mode==="llm"?`<div class="panel" style="margin-top:12px;white-space:pre-wrap">${esc(r.text)}</div>`:`<div class="cards" style="margin-top:12px">${kpi("Sample rows",r.total,"teal")}${kpi("Matched",r.matched,"green")}${kpi("Exceptions",r.exceptions,"red")}${kpi("Key column",esc(r.keyColumn))}</div>
  <table class="table"><tr><th>Row</th><th>Key</th><th>Result</th><th>Evidence files</th><th>Details</th></tr>${r.rows.map(x=>`<tr><td>${x.row}</td><td><b>${esc(x.key)}</b></td><td><span class="pill ${x.status==="Matched"?"pass":"fail"}">${x.status}</span></td><td>${esc(x.files.join(", "))||"—"}</td><td>${esc(x.notes)||"—"}</td></tr>`).join("")||'<tr><td colspan="5" class="empty">No rows evaluated.</td></tr>'}</table>
  <div class="muted" style="margin-top:8px">Evaluated by the built-in POC matching engine (key lookup + shared-column comparison). Connect an LLM endpoint to run the prompt with AI.</div>
@@ -1198,14 +1199,20 @@ function manageControl(i){
  document.getElementById("modalTitle").textContent="Manage Control · "+c.id;
  document.getElementById("modalBody").innerHTML=ro("Linked Process",c.process)+ro("Control ID",c.id)+ro("Entity",iEnt>=0?r[keys[iEnt]]:c.entity)+ro("Process",iProc>=0?r[keys[iProc]]:c.process)+
   (iRisk>=0?`<div class="fld"><label>${esc(keys[iRisk])}</label><textarea data-k="${iRisk}">${esc(riskV)}</textarea></div>`:`<div class="fld"><label>Risk</label><textarea disabled>${esc(riskV)}</textarea></div>`)+
+  `<div class="fld"><label>Sample Size <span style="color:#b2433b">*</span></label><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><select id="ssMode" onchange="ssToggle()" style="min-width:190px;height:40px;padding:0 10px;border:1px solid #d9d5c7;border-radius:4px;background:#fff;font-size:14px"><option value="">Select…</option><option value="universe"${c.sampleSize==="universe"?" selected":""}>Universe</option><option value="number"${typeof c.sampleSize==="number"?" selected":""}>Number</option></select><input id="ssNum" type="number" min="1" step="1" placeholder="How many records?" value="${typeof c.sampleSize==="number"?c.sampleSize:""}" style="width:180px;display:${typeof c.sampleSize==="number"?"block":"none"}"></div><div class="muted" id="ssHint" style="margin-top:4px;font-size:12px"></div><div class="red" id="ssErr" style="margin-top:4px;font-size:12px"></div></div>`+
   `<div class="fld"><label>Testing Prompt</label><textarea id="testingPrompt" style="min-height:160px" placeholder="Enter the testing prompt for this control">${esc(c.testingPrompt||"")}</textarea></div>`;
- document.getElementById("modalBg").classList.add("show");
+ document.getElementById("modalBg").classList.add("show");ssToggle();
 }
+function ssToggle(){let m=document.getElementById("ssMode"),n=document.getElementById("ssNum"),h=document.getElementById("ssHint"),e=document.getElementById("ssErr");if(!m)return;n.style.display=m.value==="number"?"block":"none";e.textContent="";h.textContent=m.value==="universe"?"The control will be tested on all records in the sample file.":m.value==="number"?"Enter how many records to test. They are picked at random from the sample file. If the file has fewer records, all of them are tested.":"Choose Universe (all records) or Number (a fixed count of records)."}
+function ssLabel(v){return v==="universe"||v==null||v===""?"Universe":String(v)}
+function ssGet(){let m=document.getElementById("ssMode").value,e=document.getElementById("ssErr");e.textContent="";if(!m){e.textContent="Please select a Sample Size.";return null}if(m==="universe")return "universe";let t=document.getElementById("ssNum").value.trim();if(!/^\d+$/.test(t)||+t<1){e.textContent="Enter a whole number of 1 or more.";return null}return +t}
+function pickSample(rows,size){let tot=rows.length;if(typeof size!=="number"||size>=tot)return{rows:rows,info:{mode:typeof size==="number"?"number":"universe",requested:typeof size==="number"?size:null,total:tot,tested:tot,picked:null}};let idx=rows.map((_,i)=>i);for(let i=idx.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[idx[i],idx[j]]=[idx[j],idx[i]]}idx=idx.slice(0,size).sort((a,b)=>a-b);return{rows:idx.map(i=>rows[i]),info:{mode:"number",requested:size,total:tot,tested:size,picked:idx.map(i=>i+1)}}}
+function ssText(i){if(!i)return"";return i.mode==="universe"?"Sample size: Universe (all "+i.total+" record"+(i.total===1?"":"s")+" tested)"+(i.capped?" — only the first "+i.tested+" were sent to the AI":""):"Sample size: "+i.tested+" of "+i.total+" record"+(i.total===1?"":"s")+" tested (set to "+i.requested+(i.requested>i.total?"; the file has fewer records":"")+")"}
 function closeModal(){document.getElementById("modalBg").classList.remove("show");managing=-1}
 function saveManage(){
- let c=controls[managing];if(!c)return;let r={...rawOf(c)},keys=Object.keys(r);
+ let c=controls[managing];if(!c)return;let ss=ssGet();if(ss===null)return;let r={...rawOf(c)},keys=Object.keys(r);
  document.querySelectorAll("#modalBody [data-k]").forEach(el=>{r[keys[+el.dataset.k]]=el.value.trim()});
- c.raw=r;let np=document.getElementById("testingPrompt").value.trim();if(np!==(c.testingPrompt||""))delete c.lastRun;c.testingPrompt=np;if(!np){let sp=getPrompts();delete sp[c.id];localStorage.setItem("aglius_prompts",JSON.stringify(sp))}
+ c.raw=r;let np=document.getElementById("testingPrompt").value.trim();if(np!==(c.testingPrompt||"")||ss!==(c.sampleSize===undefined?"universe":c.sampleSize))delete c.lastRun;c.sampleSize=ss;c.testingPrompt=np;if(!np){let sp=getPrompts();delete sp[c.id];localStorage.setItem("aglius_prompts",JSON.stringify(sp))}
  closeModal();renderAll();toast("Control saved");
 }
 function deleteControl(id){let i=controls.findIndex(c=>c.id===id);if(i<0||!confirm("Delete "+id+"?"))return;controls.splice(i,1);renderAll()}

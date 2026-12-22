@@ -48,7 +48,19 @@ function trimFile(e) {
   return { name: e.name, headers: e.headers, rows, truncated: (e.rows || []).length > MAX_ROWS };
 }
 
+// Sample Size set by Admin on the control: "universe" (all records) or a whole number (that many records, picked at random)
+function applySampleSize(sample, size) {
+  const rows = sample.rows || [], tot = rows.length, n = typeof size === "number" && size >= 1 ? Math.floor(size) : null;
+  if (n === null || n >= tot) return { sample, info: { mode: n === null ? "universe" : "number", requested: n, total: tot, tested: Math.min(tot, MAX_ROWS), picked: null, capped: tot > MAX_ROWS } };
+  const idx = rows.map((_, i) => i);
+  for (let i = idx.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [idx[i], idx[j]] = [idx[j], idx[i]]; }
+  const pick = idx.slice(0, n).sort((a, b) => a - b);
+  return { sample: { ...sample, rows: pick.map(i => rows[i]) }, info: { mode: "number", requested: n, total: tot, tested: Math.min(n, MAX_ROWS), picked: pick.slice(0, MAX_ROWS).map(i => i + 1), capped: n > MAX_ROWS } };
+}
+
 async function runAI(payload) {
+  const ss = applySampleSize(payload.sample, payload.sampleSize);
+  payload = { ...payload, sample: ss.sample };
   const sys = `You are an internal-financial-controls testing agent. You are given a control, a testing prompt, a sample file (the system data) and evidence files. Follow the testing prompt exactly. Compare the sample records against the evidence and report every mismatch honestly. Do not invent data.
 Respond ONLY with JSON of this shape:
 {"overall_result":"PASSED" or "FAILED" (optionally with a short reason),
@@ -63,6 +75,7 @@ LINKING RULES: all the evidence files given belong to this sample (they sit in t
 If there are no exceptions, return an empty exceptions array and overall_result PASSED.`;
   const user = JSON.stringify({
     testing_prompt: payload.prompt,
+    sample_size: ss.info.mode === "universe" ? "Universe - test every record in the sample file" : "Test exactly these " + ss.info.tested + " records (already selected from " + ss.info.total + ")",
     control: payload.control,
     sample: trimFile(payload.sample),
     evidence: (payload.evidence || []).map(trimFile),
@@ -109,6 +122,7 @@ If there are no exceptions, return an empty exceptions array and overall_result 
       });
       parsed.exceptions = out;
       if (out.length && !/FAIL/i.test(String(parsed.overall_result || ""))) parsed.overall_result = "FAILED";
+      parsed.sample_info = ss.info;
       return parsed;
     }
     lastErr = (j.error && j.error.message) || ("AI error " + r.status);
@@ -263,7 +277,7 @@ function mutate(id, fn) { // re-read the shared state, change one control, save
 }
 function snapPeriod(x, period) { // keep every period's result, so a month can be viewed later
   if (!period || !x.lastRun) return; const a = x.lastRun.ai || {};
-  (x.periodRuns = x.periodRuns || {})[period] = { period, at: x.lastRun.at, status: x.status, exceptions: x.exceptions || 0, approval: x.approval ? { status: x.approval.status, note: x.approval.note, by: x.approval.by, at: x.approval.at } : null, overall: a.overall_result || "", summary: a.summary || "", ai: { overall_result: a.overall_result || "", summary: a.summary || "", columns: a.columns || [], records: (a.records || []).slice(0, 300), exceptions: (a.exceptions || []).slice(0, 200) }, model: x.lastRun.model || "", total: x.lastRun.total || (a.records || []).length, sampleName: x.lastRun.sampleName || "", evidenceNames: x.lastRun.evidenceNames || [], prompt: x.lastRun.prompt || "" };
+  (x.periodRuns = x.periodRuns || {})[period] = { period, at: x.lastRun.at, status: x.status, exceptions: x.exceptions || 0, approval: x.approval ? { status: x.approval.status, note: x.approval.note, by: x.approval.by, at: x.approval.at } : null, overall: a.overall_result || "", summary: a.summary || "", ai: { overall_result: a.overall_result || "", summary: a.summary || "", sample_info: a.sample_info, columns: a.columns || [], records: (a.records || []).slice(0, 300), exceptions: (a.exceptions || []).slice(0, 200) }, model: x.lastRun.model || "", total: x.lastRun.total || (a.records || []).length, sampleName: x.lastRun.sampleName || "", evidenceNames: x.lastRun.evidenceNames || [], prompt: x.lastRun.prompt || "" };
 }
 function pushHist(x, e) { (x.autoHistory = x.autoHistory || []).push({ at: nowTxt(), ...e }); x.autoHistory = x.autoHistory.slice(-30); }
 const MIMES = { pdf: "application/pdf", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp" };
@@ -302,7 +316,7 @@ async function autoPeriod(c, R, opts, ctx) {
   ctx.ran++;
     try {
     const inp = await loadInputs(R);
-    const j = await runAI({ prompt: c.testingPrompt, control: c.raw || { "Control ID": c.id, Risk: c.risk }, sample: inp.sample, extraSamples: inp.extraSamples, evidence: inp.evidence });
+    const j = await runAI({ prompt: c.testingPrompt, sampleSize: c.sampleSize === undefined ? "universe" : c.sampleSize, control: c.raw || { "Control ID": c.id, Risk: c.risk }, sample: inp.sample, extraSamples: inp.extraSamples, evidence: inp.evidence });
     const evNames = R.evid.map(x => x.name), names = [R.samples[0].name, ...evNames], period = R.period;
     const run = { at: nowTxt(), mode: "llm", model: MODEL, prompt: c.testingPrompt, sampleName: inp.sample.name, evidenceNames: evNames, ai: j, total: (j.records || []).length, matched: 0, exceptions: (j.exceptions || []).length, rows: [], auto: true, source: "OneDrive", period: period || "" };
     const clean = isCleanRun(run), exc = clean ? 0 : excCount(run);
