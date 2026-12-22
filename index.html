@@ -638,7 +638,7 @@ function arHint(m){m=String(m||"");
  return "Click Run Auto-Test Now again. If it repeats, send this message to Admin.";}
 function arErrSrc(c,per){ /* find the stored result for the month that was clicked (latest run, or the saved month snapshot) */
  var isLatest=!per||!!(c.lastRun&&(c.lastRun.period||"")===per),s=arSnap(c,per)||{},ps=(c.periodRuns||{})[per]||{},run=(isLatest&&c.lastRun&&c.lastRun.ai)?c.lastRun:null;
- return{isLatest:isLatest,ai:run?run.ai:(ps.ai||s.ai||{}),prompt:(run&&run.prompt)||ps.prompt||c.testingPrompt||"",sample:(run&&run.sampleName)||s.sampleName||"",ev:(run&&run.evidenceNames)||s.evidenceNames||[],at:(run&&run.at)||s.at||"",snapEx:s.exceptions||0}}
+ return{isLatest:isLatest,ai:run?run.ai:(ps.ai||s.ai||{}),prompt:(run&&run.prompt)||ps.prompt||c.testingPrompt||"",rule:(run&&run.ruleLogic)||ps.ruleLogic||c.ruleLogic||"",sample:(run&&run.sampleName)||s.sampleName||"",ev:(run&&run.evidenceNames)||s.evidenceNames||[],at:(run&&run.at)||s.at||"",snapEx:s.exceptions||0}}
 function arNorm(v){var s=String(v==null?"":v).trim(),n=s.replace(/INR|Rs\.?|₹|,|\s/gi,"");return /^-?\d+(\.\d+)?$/.test(n)?String(parseFloat(n)):s.toLowerCase().replace(/\s+/g," ")}
 function arReconCard(j,cols,rec,exc){
  var idCol=cols[0],id=rec[idCol]==null?"":rec[idCol],pairs=[];
@@ -660,6 +660,7 @@ function openAutoErrors(i,pe){var c=controls[i];if(!c)return;
  var n=bad.length||ex.length||(S.isLatest?(c.exceptions||0):S.snapEx);
  var info='<div class="infoBox" style="margin-bottom:12px;padding:10px 12px;font-size:13px;line-height:1.5">'+(ai.overall_result?'<div><b>Overall result:</b> '+esc(ai.overall_result)+'</div>':'')+(ai.summary?'<div style="margin-top:4px"><b>Summary:</b> '+esc(ai.summary)+'</div>':'')+
   '<div class="muted" style="margin-top:6px">Sample: '+(esc(S.sample)||"—")+' · Evidence: '+(esc((S.ev||[]).join(", "))||"—")+(S.at?' · Run at '+esc(sdt(S.at)):'')+'</div>'+(ai.sample_info?'<div style="margin-top:4px"><b>'+esc(ssText(ai.sample_info))+'</b></div>':'')+
+  (S.rule?'<details style="margin-top:8px"><summary style="cursor:pointer;font-weight:600;color:#16294a">Rule based logic used for this reconciliation</summary><div style="white-space:pre-wrap;margin-top:6px;padding:8px 10px;background:#fff;border:1px solid #e2dfd3;border-radius:4px;font-size:12.5px">'+esc(S.rule)+'</div></details>':'')+
   (S.prompt?'<details style="margin-top:8px"><summary style="cursor:pointer;font-weight:600;color:#16294a">Testing prompt used for this reconciliation</summary><div style="white-space:pre-wrap;margin-top:6px;padding:8px 10px;background:#fff;border:1px solid #e2dfd3;border-radius:4px;font-size:12.5px">'+esc(S.prompt)+'</div></details>':'')+'</div>';
  var body;
  if(bad.length&&cols.length)body=bad.map(function(r){var k=String(r[cols[0]]==null?"":r[cols[0]]).trim(),e=ex.filter(function(x){return String(x.record==null?"":x.record).trim()===k})[0];return arReconCard(ai,cols,r,e)}).join("");
@@ -1129,10 +1130,10 @@ function sameVal(a,b){let x=Number(String(a).replace(/[,₹$\s]/g,"")),y=Number(
 async function runPrompt(c,sample,evid,size){
  if(size===undefined)size=c.sampleSize===undefined?"universe":c.sampleSize;
  if(window.AI_ENABLED){
-  let r=await fetch("/api/flow",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({prompt:c.testingPrompt,sampleSize:size,control:rawOf(c),sample:{name:sample.name,headers:sample.headers,rows:sample.rows},evidence:evid.map(e=>e.type==="pdf"?{name:e.name,text:e.text}:{name:e.name,headers:e.headers,rows:e.rows})})});
+  let r=await fetch("/api/flow",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({prompt:c.testingPrompt,ruleLogic:c.ruleLogic||"",sampleSize:size,control:rawOf(c),sample:{name:sample.name,headers:sample.headers,rows:sample.rows},evidence:evid.map(e=>e.type==="pdf"?{name:e.name,text:e.text}:{name:e.name,headers:e.headers,rows:e.rows})})});
   let j={};try{j=await r.json()}catch(e){}
   if(!r.ok)throw new Error(j.error||"AI agent returned "+r.status);
-  return {at:new Date().toLocaleString(),mode:"llm",model:window.AI_MODEL,prompt:c.testingPrompt,sampleName:sample.name,evidenceNames:evid.map(e=>e.name),ai:j,total:(j.records||[]).length,matched:0,exceptions:(j.exceptions||[]).length,rows:[]};
+  return {at:new Date().toLocaleString(),mode:"llm",model:window.AI_MODEL,prompt:c.testingPrompt,ruleLogic:c.ruleLogic||"",sampleName:sample.name,evidenceNames:evid.map(e=>e.name),ai:j,total:(j.records||[]).length,matched:0,exceptions:(j.exceptions||[]).length,rows:[]};
  }
  let kc=sample.headers.findIndex(h=>/(^|[^a-z])(id|no|number|ref|invoice|item|po|grn|code)([^a-z]|$)/i.test(h));if(kc<0)kc=0;
  let idx=new Map();
@@ -1205,6 +1206,7 @@ function manageControl(i){
  document.getElementById("modalBody").innerHTML=ro("Linked Process",c.process)+ro("Control ID",c.id)+ro("Entity",iEnt>=0?r[keys[iEnt]]:c.entity)+ro("Process",iProc>=0?r[keys[iProc]]:c.process)+
   (iRisk>=0?`<div class="fld"><label>${esc(keys[iRisk])}</label><textarea data-k="${iRisk}">${esc(riskV)}</textarea></div>`:`<div class="fld"><label>Risk</label><textarea disabled>${esc(riskV)}</textarea></div>`)+
   `<div class="fld"><label>Sample Size <span style="color:#b2433b">*</span></label><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><select id="ssMode" onchange="ssToggle()" style="min-width:190px;height:40px;padding:0 10px;border:1px solid #d9d5c7;border-radius:4px;background:#fff;font-size:14px"><option value="">Select…</option><option value="universe"${c.sampleSize==="universe"?" selected":""}>Universe</option><option value="number"${typeof c.sampleSize==="number"?" selected":""}>Number</option></select><input id="ssNum" type="number" min="1" step="1" placeholder="How many records?" value="${typeof c.sampleSize==="number"?c.sampleSize:""}" style="width:180px;display:${typeof c.sampleSize==="number"?"block":"none"}"></div><div class="muted" id="ssHint" style="margin-top:4px;font-size:12px"></div><div class="red" id="ssErr" style="margin-top:4px;font-size:12px"></div></div>`+
+  `<div class="fld"><label>Rule Based Logic</label><textarea id="ruleLogic" style="min-height:120px" placeholder="Enter the fixed rules for this control, one per line. Example:\n1. PO number in the sample must exist in the GRN and the Invoice.\n2. Quantity and Amount must match exactly.\n3. Vendor name must be the same in all three documents.">${esc(c.ruleLogic||"")}</textarea><div class="muted" style="margin-top:4px;font-size:12px">Optional. The fixed rules the records must follow. The AI applies these together with the Testing Prompt below when it reconciles the sample against the evidence.</div></div>`+
   `<div class="fld"><label>Testing Prompt</label><textarea id="testingPrompt" style="min-height:160px" placeholder="Enter the testing prompt for this control">${esc(c.testingPrompt||"")}</textarea></div>`;
  document.getElementById("modalBg").classList.add("show");ssToggle();
 }
@@ -1217,7 +1219,7 @@ function closeModal(){document.getElementById("modalBg").classList.remove("show"
 function saveManage(){
  let c=controls[managing];if(!c)return;let ss=ssGet();if(ss===null)return;let r={...rawOf(c)},keys=Object.keys(r);
  document.querySelectorAll("#modalBody [data-k]").forEach(el=>{r[keys[+el.dataset.k]]=el.value.trim()});
- c.raw=r;let np=document.getElementById("testingPrompt").value.trim();if(np!==(c.testingPrompt||"")||ss!==(c.sampleSize===undefined?"universe":c.sampleSize))delete c.lastRun;c.sampleSize=ss;c.testingPrompt=np;if(!np){let sp=getPrompts();delete sp[c.id];localStorage.setItem("aglius_prompts",JSON.stringify(sp))}
+ c.raw=r;let np=document.getElementById("testingPrompt").value.trim();let rl=document.getElementById("ruleLogic").value.trim();if(rl!==(c.ruleLogic||""))delete c.lastRun;c.ruleLogic=rl;if(np!==(c.testingPrompt||"")||ss!==(c.sampleSize===undefined?"universe":c.sampleSize))delete c.lastRun;c.sampleSize=ss;c.testingPrompt=np;if(!np){let sp=getPrompts();delete sp[c.id];localStorage.setItem("aglius_prompts",JSON.stringify(sp))}
  closeModal();renderAll();toast("Control saved");
 }
 function deleteControl(id){let i=controls.findIndex(c=>c.id===id);if(i<0||!confirm("Delete "+id+"?"))return;controls.splice(i,1);renderAll()}
