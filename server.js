@@ -472,7 +472,7 @@ async function runAutoAll(opts) {
       if (opts.procs && !opts.procs.has(c.process)) continue; // role-wise: only processes owned by the selected Control Owner role
       if (!c.testingPrompt || !c.process) continue;
       try {
-        const r = await autoOne(c, ctx, opts);
+        const r = c.sampleSize === undefined ? { skipped: "Sample Size is not set for this control. Ask Admin to set it in Control Library, Manage (Universe or a number)." } : await autoOne(c, ctx, opts);
         if (r.skipped) {
           sum.skipped++;
           const kind = r.missing ? "missing" : "skipped";
