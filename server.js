@@ -76,7 +76,7 @@ LINKING RULES: all the evidence files given belong to this sample (they sit in t
 If there are no exceptions, return an empty exceptions array and overall_result PASSED.`;
   const user = JSON.stringify({
     rule_based_logic: String(payload.ruleLogic || "").trim() || "(none given - rely on the testing prompt)",
-    testing_prompt: payload.prompt,
+    testing_prompt: String(payload.prompt || "").trim() || "(none given - rely on rule_based_logic)",
     sample_size: ss.info.mode === "universe" ? "Universe - test every record in the sample file" : "Test exactly these " + ss.info.tested + " records (already selected from " + ss.info.total + ")",
     control: payload.control,
     sample: trimFile(payload.sample),
