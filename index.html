@@ -1099,13 +1099,15 @@ function openFlow(i,viewOnly){window.__expRun=null;if(!viewOnly&&blockAll())retu
  let has=!!(c.testingPrompt||c.ruleLogic);
  document.getElementById("flowTitle").textContent="Generate Flow · "+c.id;
  document.getElementById("flowRun").style.display=viewOnly?"none":"";
- document.getElementById("flowRun").disabled=!has;
- document.getElementById("flowBody").innerHTML='<div id="flowErr"></div>'+(viewOnly?"":`<div class="muted" style="margin-bottom:8px">Engine: <b>${window.AI_ENABLED?"AI agent ("+esc(window.AI_MODEL||"")+")":"Built-in matching engine (start server.js with an API key for AI)"}</b></div><div class="infoBox"><b>Testing procedure</b><br>${has?'<span class="muted">The testing procedure for this control has been configured by Admin. Upload the sample and evidence files below and click Run Flow.</span>':'<span class="red">Neither Rule Based Logic nor a Testing Prompt is configured for this control. Ask an Admin to add at least one in Admin → Control Library → Manage.</span>'}</div><br>
+ document.getElementById("flowRun").disabled=false;
+ document.getElementById("flowBody").innerHTML='<div id="flowErr"></div>'+(viewOnly?"":`<div class="muted" style="margin-bottom:8px">Engine: <b>${window.AI_ENABLED?"AI agent ("+esc(window.AI_MODEL||"")+")":"Built-in matching engine (start server.js with an API key for AI)"}</b></div><div class="infoBox"><b>Testing procedure</b><br>${has?'<span class="muted">The testing procedure for this control has been configured by Admin ('+(c.ruleLogic&&c.testingPrompt?"Rule Based Logic first, then the Testing Prompt":c.ruleLogic?"Rule Based Logic":"Testing Prompt")+'). Upload the sample and evidence files below and click Run Flow.</span>':'<span class="red">Neither Rule Based Logic nor a Testing Prompt is configured for this control. Ask an Admin to add at least one in Admin → Control Library → Manage.</span>'}</div><br>
  <div class="grid2" style="grid-template-columns:1fr 1fr"><div class="fld"><label>Sample Selection — 1 file (Excel / CSV)</label><input type="file" id="flowSample" accept=".xlsx,.xls,.csv"></div>
  <div class="fld"><label>Evidence Selection — multiple files (Excel / PDF)</label><input type="file" id="flowEvidence" accept=".xlsx,.xls,.pdf" multiple></div></div>
  <div class="fld" style="margin-top:6px"><label>Sample Size <span style="color:#b2433b">*</span></label><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><select id="fsMode" onchange="fsToggle()" style="min-width:190px;height:40px;padding:0 10px;border:1px solid #d9d5c7;border-radius:4px;background:#fff;font-size:14px"><option value="">Select…</option><option value="universe">Universe</option><option value="number">Number</option></select><input id="fsNum" type="number" min="1" step="1" placeholder="How many records?" style="width:180px;display:none"></div><div class="muted" id="fsHint" style="margin-top:4px;font-size:12px"></div><div class="red" id="fsErr" style="margin-top:4px;font-size:12px"></div></div>`)+`<div id="flowResult">${viewOnly&&c.lastRun?flowResultHtml(c.lastRun)+approvalLogHtml(c):""}</div>`;
  document.getElementById("flowBg").classList.add("show");fsToggle();
+ if(!viewOnly&&!has)notConfigured();
 }
+function notConfigured(){let d=document.getElementById("ncBg");if(d)d.remove();d=document.createElement("div");d.id="ncBg";d.className="modal-bg show";d.style.zIndex=2147483000;d.innerHTML='<div class="modal" style="width:min(460px,94vw)"><div class="modal-h"><h3>Control not configured</h3><button class="icon" onclick="document.getElementById(\'ncBg\').remove()">✕</button></div><div class="modal-b" style="line-height:1.55;font-size:14px">This control has not been configured yet. It has neither <b>Rule Based Logic</b> nor a <b>Testing Prompt</b>.<br><br>Please ask an Admin to open <b>Control Library → Manage</b> for this control and add at least one of them, then try again.</div><div class="modal-f"><button class="btn primary" onclick="document.getElementById(\'ncBg\').remove()">OK</button></div></div>';document.body.appendChild(d)}
 async function readTable(f){
  let rows=await readRcmRows(f);
  while(rows.length>1&&rows[0].filter(x=>String(x).trim()).length<2)rows.shift();
@@ -1177,7 +1179,7 @@ function fsGet(){let m=document.getElementById("fsMode").value,e=document.getEle
 function flowPeriodOpts(){var set=allPeriods(),now=new Date(),sel=curPeriod()||monthLabel(now);for(var i=0;i<12;i++){var l=monthLabel(new Date(now.getFullYear(),now.getMonth()-i,1));if(set.indexOf(l)<0)set.push(l)}set.sort(function(a,b){return periodKey(b)-periodKey(a)});return set.map(function(p){return '<option'+(p===sel?" selected":"")+'>'+esc(p)+'</option>'}).join("")}
 async function runFlow(){if(blockAll())return;
  let c=controls[flowIdx];if(!c)return;
- if(!c.testingPrompt&&!c.ruleLogic)return toast("Add Rule Based Logic or a Testing Prompt for this control first (Admin → Manage)",true);
+ if(!c.testingPrompt&&!c.ruleLogic)return notConfigured();
  let fsz=fsGet();if(fsz===null)return toast("Select a Sample Size: Universe or a number",true);
  let sf=[...document.getElementById("flowSample").files],ef=[...document.getElementById("flowEvidence").files];
  if(sf.length!==1)return toast("Select exactly one sample file");
