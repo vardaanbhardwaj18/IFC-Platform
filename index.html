@@ -1120,7 +1120,10 @@ async function readEvidence(f){
   pdfjsLib.GlobalWorkerOptions.workerSrc="assets/pdf.worker.min.js";
   let doc=await pdfjsLib.getDocument({data:await f.arrayBuffer()}).promise,t="";
   for(let n=1;n<=doc.numPages;n++){let pg=await doc.getPage(n),tc=await pg.getTextContent();t+=tc.items.map(x=>x.str).join(" ")+"\n"}
-  return {name:f.name,type:"pdf",text:t};
+  let o={name:f.name,type:"pdf",text:t,pages:doc.numPages};
+  if(t.replace(/\s/g,"").length<40*doc.numPages&&f.size<15*1048576){   // little or no text: a scanned picture, so send the file itself for the AI to read visually
+   o.inline={mime:"application/pdf",data:await new Promise(function(res){let fr=new FileReader();fr.onload=function(){res(String(fr.result).split(",")[1])};fr.readAsDataURL(f)})};o.scanned=true}
+  return o;
  }
  return readTable(f);
 }
@@ -1132,7 +1135,7 @@ function sameVal(a,b){let x=Number(String(a).replace(/[,₹$\s]/g,"")),y=Number(
 async function runPrompt(c,sample,evid,size){
  if(size===undefined)size=c.sampleSize===undefined?"universe":c.sampleSize;
  if(window.AI_ENABLED){
-  let r=await fetch("/api/flow",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({prompt:c.testingPrompt||"",ruleLogic:c.ruleLogic||"",ruleSpec:c.ruleSpec||null,ruleSpecSrc:c.ruleSpecSrc||"",sampleSize:size,control:rawOf(c),sample:{name:sample.name,headers:sample.headers,rows:sample.rows},evidence:evid.map(e=>e.type==="pdf"?{name:e.name,text:e.text}:{name:e.name,headers:e.headers,rows:e.rows})})});
+  let r=await fetch("/api/flow",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({prompt:c.testingPrompt||"",ruleLogic:c.ruleLogic||"",ruleSpec:c.ruleSpec||null,ruleSpecSrc:c.ruleSpecSrc||"",sampleSize:size,control:rawOf(c),sample:{name:sample.name,headers:sample.headers,rows:sample.rows},evidence:evid.map(e=>e.type==="pdf"?(e.inline?{name:e.name,text:e.text,inline:e.inline}:{name:e.name,text:e.text}):{name:e.name,headers:e.headers,rows:e.rows})})});
   let j={};try{j=await r.json()}catch(e){}
   if(!r.ok)throw new Error(j.error||"AI agent returned "+r.status);
   return {at:new Date().toLocaleString(),mode:"llm",model:window.AI_MODEL,prompt:c.testingPrompt,ruleLogic:c.ruleLogic||"",sampleName:sample.name,evidenceNames:evid.map(e=>e.name),ai:j,total:(j.records||[]).length,matched:0,exceptions:(j.exceptions||[]).length,rows:[]};

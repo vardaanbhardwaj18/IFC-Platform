@@ -128,9 +128,9 @@ async function compileRules(rulesText, promptText, sample) {
 {"id_column":"<exact sample header that best identifies a record, or ''>",
  "fields":[{"key":"snake_case_key","label":"short readable name","sample_column":"<EXACT sample header that holds the sample value, or '' if the sample has no such column>","evidence_label":"what to read in the evidence document","type":"text|code|number|date|semantic"}],
  "rules":[{"id":"R1","name":"short readable rule name","field":"<key of the field this rule compares>"}],
- "locate":"plain-English steps for finding, for ONE sample record, the exact place in the evidence to read from (for example which order and which item line). Keep the admin's own steps and warnings, for example 'use the item line amount, not the order total'.",
+ "locate":"plain-English steps for finding, for ONE sample record, the exact place in the evidence to read from (for example which document, section, page or line item of the evidence applies to the record). Keep the admin's own steps and warnings, for example 'use the item line amount, not the order total'.",
  "notes":"anything in the rules that cannot be checked by comparing a sample value with an evidence value (or empty)"}
-Rules: make one rule for every validation rule the admin wrote, in the same order, and keep the admin's own rule numbers and names when they exist (Rule 1 becomes R1). One rule compares exactly one field (the sample value against the evidence value). Field types: text = must be the same text; code = ids, codes and numbers that identify something; number = quantities and amounts; date = dates; semantic = wording may differ but the meaning must be the same (for example payment terms). The "rule_based_logic" is the primary source; "additional_testing_prompt" may add further comparable checks, put them after the rules; it may also give guidance on how to find and read the documents (file naming, page layout, other names a value can have): put that guidance into "locate" and into each field's "evidence_label" (include the other names the value may appear under). Use only sample_column values that exist exactly in "sample_headers".`;
+Rules: make one rule for every validation rule the admin wrote, in the same order, and keep the admin's own rule numbers and names when they exist (Rule 1 becomes R1). One rule compares exactly one field (the sample value against the evidence value). Field types: text = must be the same text; code = ids, codes and numbers that identify something; number = quantities and amounts; date = dates; semantic = wording may differ but the meaning must be the same (for example descriptions or terms written in different words). The "rule_based_logic" is the primary source; "additional_testing_prompt" may add further comparable checks, put them after the rules; it may also give guidance on how to find and read the documents (file naming, page layout, other names a value can have): put that guidance into "locate" and into each field's "evidence_label" (include the other names the value may appear under). Use only sample_column values that exist exactly in "sample_headers".`;
   const user = JSON.stringify({ rule_based_logic: rulesText, additional_testing_prompt: promptText || "(none)", sample_headers: sample.headers || [], sample_first_rows: (sample.rows || []).slice(0, 3) });
   const sp = await callGemini(sys, user, [], 4);
   return ruleSpecOk(sp, sample.headers || []) ? sp : null;
@@ -144,18 +144,32 @@ async function runRules(payload, ss, rulesText, promptText) {
   const cell = (r, col) => { if (!col) return ""; const v = Array.isArray(r) ? r[headers.indexOf(col)] : r[col]; return v instanceof Date ? v.toISOString().slice(0, 10) : v == null ? "" : String(v).trim(); };
   const picked = ss.info.picked, rowNo = i => (picked ? picked[i] : i + 1) + 1;   // spreadsheet row number (header is row 1)
   const recs = rows.map((r, i) => ({ row: rowNo(i), id: cell(r, spec.id_column), values: Object.fromEntries(spec.fields.map(f => [f.key, cell(r, f.sample_column)])) }));
-  const evidence = (payload.evidence || []).map(e => trimFile(e, RULE_TEXT_LIMIT));
-  const inlineParts = [];
-  (payload.evidence || []).filter(e => e.inline).forEach(e => { inlineParts.push({ text: "Evidence file attached: " + e.name }); inlineParts.push({ inlineData: { mimeType: e.inline.mime, data: e.inline.data } }); });
+  // Every column of the SAP record goes to the AI (not only the compared ones), because ids such as a document number can be the evidence file name.
+  recs.forEach((rc, i) => { const r = rows[i], o = {}; headers.forEach((h, k) => { const v = cell(r, h); if (v !== "") o[h] = v.slice(0, 200); }); rc.row_data = o; });
+  // Code finds which evidence files mention a record's numbers (in the file name or inside the file), so the AI is told where to look
+  const tokOf = v => (String(v).toUpperCase().match(/[A-Z0-9]+/g) || []).filter(t => t.length >= 5 && (t.match(/\d/g) || []).length >= 3);
+  const evs = (payload.evidence || []).map(e => {
+    const body = e.text !== undefined ? String(e.text) : (e.rows ? JSON.stringify(e.rows).slice(0, 400000) : "");
+    return { e, name: e.name, nname: String(e.name).toUpperCase().replace(/\.[A-Z0-9]+$/i, "").replace(/[^A-Z0-9]/g, ""), toks: new Set(body.toUpperCase().match(/[A-Z0-9]+/g) || []), trim: null };
+  });
+  recs.forEach(rc => {
+    const ids = new Set(); Object.values(rc.row_data).forEach(v => { if (rDate(v)) return; tokOf(v).forEach(t => ids.add(t)); });
+    rc.cand = evs.filter(x => [...ids].some(t => x.nname.includes(t) || x.toks.has(t)));
+  });
+  const trimOf = x => x.trim || (x.trim = trimFile(x.e, RULE_TEXT_LIMIT));
   const sys = `You are a data-extraction assistant for an internal-controls test. Your ONLY job is to copy values out of the evidence. Do NOT judge whether anything matches and do NOT correct anything. Respond ONLY with JSON:
-{"results":[{"row":<the row number given>,"ambiguous":false,"note":"","values":{"<field key>":{"found":true,"value":"exactly as written in the evidence","same_meaning":null}}}]}
-For each record in "records": follow "locate" to find the right place in the evidence for THAT record, then read every field in "fields" from that place. Use "extra_guidance_from_admin" as help for finding and reading the documents: the same value can be named differently in the evidence than in the sample (for example "GRN Qty", "Received quantity" and "grn_quantity" are the same thing), so identify each field by its meaning, and the evidence file for a record may be found by its file name. Copy the value exactly as written (keep dates, numbers, codes and wording as they appear). If the place cannot be found (for example the order or the item line is not in any evidence file) or the field is not there, set found false and value "". Never use a value from another record, another line, or an order/invoice total in place of a line value. If more than one place could match the record and you cannot tell which, set ambiguous true and explain in note. For a field of type "semantic", also set same_meaning to true only if the evidence wording means the same as the record's sample value (same duration and same trigger/condition after ignoring wording and abbreviations), else false; for every other type same_meaning must be null. Return exactly one result for every record, using the same "row" number.`;
+{"results":[{"row":<the row number given>,"ambiguous":false,"note":"","file":"name of the evidence file the values were read from","values":{"<field key>":{"found":true,"value":"exactly as written in the evidence","same_meaning":null}}}]}
+Each record has "sample_row" (every column of the SAP record: use ANY of these values, for example a document number that is also an evidence file name, to find the right file) and "candidate_files" (evidence files that our code found mentioning the record's numbers: look there first). For each record in "records": follow "locate" to find the right place in the evidence for THAT record, then read every field in "fields" from that place. Use "extra_guidance_from_admin" as help for finding and reading the documents: the same value can be named differently in the evidence than in the sample (for example "Qty", "Quantity" and "quantity_received" would be the same thing), so identify each field by its meaning, and the evidence file for a record may be found by its file name. Copy the value exactly as written (keep dates, numbers, codes and wording as they appear). If the place cannot be found (for example the document or the line item for the record is not in any evidence file) or the field is not there, set found false and value "". Never use a value from another record, another line, or a document total in place of a line value. If more than one place could match the record and you cannot tell which, set ambiguous true and explain in note. For a field of type "semantic", also set same_meaning to true only if the evidence wording means the same as the record's sample value (same duration and same trigger/condition after ignoring wording and abbreviations), else false; for every other type same_meaning must be null. Return exactly one result for every record, using the same "row" number.`;
   const batches = []; for (let i = 0; i < recs.length; i += RULE_BATCH) batches.push(recs.slice(i, i + RULE_BATCH));
   const got = new Map(); let next = 0;
   const worker = async () => {
     while (next < batches.length) {
       const b = batches[next++];
-      const user = JSON.stringify({ locate: spec.locate || "", full_rules_for_context: rulesText, extra_guidance_from_admin: promptText || "(none)", fields: spec.fields.map(f => ({ key: f.key, label: f.label, read_from_evidence: f.evidence_label, type: f.type })), records: b.map(x => ({ row: x.row, sample_values: x.values })), evidence });
+      const noMatch = b.some(x => !x.cand.length);                       // a record we could not link by number: give the AI everything so it can still try
+      const use = noMatch ? evs : evs.filter(x => b.some(r => r.cand.includes(x)));
+      const evidence = use.map(trimOf), inlineParts = [];
+      use.filter(x => x.e.inline).forEach(x => { inlineParts.push({ text: "Evidence file attached: " + x.name }); inlineParts.push({ inlineData: { mimeType: x.e.inline.mime, data: x.e.inline.data } }); });
+      const user = JSON.stringify({ locate: spec.locate || "", full_rules_for_context: rulesText, extra_guidance_from_admin: promptText || "(none)", fields: spec.fields.map(f => ({ key: f.key, label: f.label, read_from_evidence: f.evidence_label, type: f.type })), records: b.map(x => ({ row: x.row, sample_row: x.row_data, sample_values: x.values, candidate_files: x.cand.map(c => c.name) })), evidence });
       const out = await callGemini(sys, user, inlineParts, 5);
       (Array.isArray(out.results) ? out.results : []).forEach(x => got.set(String(x.row), x));
     }
@@ -167,7 +181,7 @@ For each record in "records": follow "locate" to find the right place in the evi
   const columns = [idHeader, "Sample Row"];
   spec.fields.forEach(f => columns.push(f.label + " (Sample)", f.label + " (Evidence)"));
   spec.rules.forEach(r => columns.push(r.id + " " + r.name));
-  columns.push("Final Result", "Exception", "Remarks");
+  columns.push("Final Result", "Evidence File", "Exception", "Remarks");
   const records = [], exceptions = []; let np = 0, nf = 0, ne = 0;
   recs.forEach(rc => {
     const g = got.get(String(rc.row)), o = {}; o[idHeader] = rc.id || "Row " + rc.row; o["Sample Row"] = String(rc.row);
@@ -183,12 +197,12 @@ For each record in "records": follow "locate" to find the right place in the evi
       if (v !== "Match") bad.push({ r, f, v, sv: rc.values[r.field], ev: ev && ev.found ? ev.value : "" });
     });
     const final = res.includes("Mismatch") ? "FAIL" : (res.some(x => x !== "Match") ? "EXCEPTION" : "PASS");
-    o["Final Result"] = final; o.Exception = final === "PASS" ? "No" : "Yes";
+    o["Final Result"] = final; o["Evidence File"] = (g && g.file) ? String(g.file) : (rc.cand.length ? rc.cand.map(c => c.name).slice(0, 3).join(", ") : "No file matched"); o.Exception = final === "PASS" ? "No" : "Yes";
     if (final === "PASS") { o.Remarks = "All checks passed."; np++; }
     else {
       if (final === "FAIL") nf++; else ne++;
       const lines = !g ? ["• The AI gave no answer for this record, so it could not be verified."] : g.ambiguous ? ["• More than one possible match was found in the evidence, so it is flagged for review." + (g.note ? " " + g.note : "")]
-        : bad.every(b => b.v === "Not Found") ? ["• Nothing was found in the evidence for this record (" + bad.map(b => b.f.label).join(", ") + " not found)."] : bad.map(b => b.v === "Mismatch" ? "• " + b.r.name + " (" + b.r.id + "): the sample shows " + b.sv + " but the evidence shows " + b.ev + "." : b.v === "Not Found" ? "• " + b.r.name + " (" + b.r.id + "): " + b.f.label + " was not found in the evidence." : "• " + b.r.name + " (" + b.r.id + "): the information is blank or unclear, so it could not be verified.");
+        : bad.every(b => b.v === "Not Found") ? ["• Nothing was found in the evidence for this record (" + bad.map(b => b.f.label).join(", ") + " not found)." + (rc.cand.length ? "" : " No evidence file name or content matched this record's numbers; check the file names and that the PDFs have readable text.")] : bad.map(b => b.v === "Mismatch" ? "• " + b.r.name + " (" + b.r.id + "): the sample shows " + b.sv + " but the evidence shows " + b.ev + "." : b.v === "Not Found" ? "• " + b.r.name + " (" + b.r.id + "): " + b.f.label + " was not found in the evidence." : "• " + b.r.name + " (" + b.r.id + "): the information is blank or unclear, so it could not be verified.");
       o.Remarks = lines.join("\n");
       exceptions.push({ record: o[idHeader] + " (row " + rc.row + ")", failed_field: bad.map(b => b.r.id + " " + b.r.name).join(", "), system_value: bad.map(b => b.sv).join(" | "), evidence_value: bad.map(b => b.ev || b.v).join(" | "), variance: "", reason: lines.join(" ").replace(/• /g, "") });
     }
