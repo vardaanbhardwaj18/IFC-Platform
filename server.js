@@ -41,9 +41,9 @@ function send(res, code, obj) {
 }
 function sendHtml(res, code, html) { res.writeHead(code, { "Content-Type": "text/html; charset=utf-8" }); res.end(html); }
 
-function trimFile(e) {
+function trimFile(e, textLimit) {
   if (e.inline) return { name: e.name, note: "This file is attached to the message as a separate document/image part. Read it directly." };
-  if (e.text !== undefined) return { name: e.name, text: String(e.text).slice(0, 20000) };
+  if (e.text !== undefined) return { name: e.name, text: String(e.text).slice(0, textLimit || 20000) };
   const rows = (e.rows || []).slice(0, MAX_ROWS);
   return { name: e.name, headers: e.headers, rows, truncated: (e.rows || []).length > MAX_ROWS };
 }
@@ -64,9 +64,152 @@ function rulesList(t) {
   return L.map((x, i) => "R" + (i + 1) + ": " + x);
 }
 
+// ==== RULE ENGINE START ====
+// Rule Based Logic is checked by CODE, not by the AI's judgement. The AI does only two narrow jobs:
+//  1) read the admin's written rules ONCE and turn them into a fixed list of checks (the "rule spec", saved with the control);
+//  2) read the evidence (PDF / Excel) and copy out the values for each sample record (it does not decide Match / Mismatch).
+// The code then compares the values and decides Match / Mismatch / Not Found / Unable to Verify and PASS / FAIL / EXCEPTION,
+// so every record is judged in exactly the same way, every run.
+const RULE_BATCH = 12, RULE_PARALLEL = 3, RULE_TEXT_LIMIT = 250000;
+async function callGemini(sys, userText, inlineParts, attempts) {
+  const url = `${process.env.GEMINI_BASE || "https://generativelanguage.googleapis.com"}/v1beta/models/${MODEL}:generateContent`;
+  const body = { systemInstruction: { parts: [{ text: sys }] }, contents: [{ role: "user", parts: [{ text: userText }, ...(inlineParts || [])] }], generationConfig: { responseMimeType: "application/json", temperature: 0 } };
+  let lastErr;
+  for (let a = 0; a < (attempts || 5); a++) {
+    const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": API_KEY }, body: JSON.stringify(body) });
+    const j = await r.json().catch(() => ({}));
+    if (r.ok) {
+      const parts = (((j.candidates || [])[0] || {}).content || {}).parts, raw = parts && parts.map(p => p.text || "").join("");
+      if (!raw) { lastErr = "AI returned an empty answer (it may have been blocked)"; continue; }
+      try { return JSON.parse(raw); } catch (e) { try { return JSON.parse(raw.replace(/^```json\s*|```$/g, "")); } catch (e2) { lastErr = "AI returned an unreadable answer"; continue; } }
+    }
+    lastErr = (j.error && j.error.message) || ("AI error " + r.status);
+    if (r.status === 429 || r.status >= 500) { await new Promise(s => setTimeout(s, 3000 * (a + 1))); continue; }
+    break;
+  }
+  throw new Error(lastErr + (/quota|rate|429/i.test(lastErr) ? " (free daily limit reached, try later or use smaller files)" : ""));
+}
+const rBlank = v => v == null || String(v).trim() === "";
+const MONTHS = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
+function rNum(v) {
+  if (typeof v === "number") return isFinite(v) ? v : null;
+  const s = String(v == null ? "" : v).replace(/,/g, ""), neg = /^\s*\(.*\)\s*$/.test(s), m = s.match(/-?\d+(?:\.\d+)?/);
+  if (!m) return null; const n = parseFloat(m[0]); return neg ? -Math.abs(n) : n;
+}
+function rDate(v) {
+  if (v instanceof Date) return isNaN(v) ? null : v.toISOString().slice(0, 10);
+  if (typeof v === "number") return v > 20000 && v < 80000 ? new Date(Math.round((v - 25569) * 86400000)).toISOString().slice(0, 10) : null;
+  const s = String(v == null ? "" : v).trim(); if (!s) return null;
+  if (/^\d{5}$/.test(s)) return rDate(+s);
+  const ymd = (y, mo, d) => { y = +y; mo = +mo; d = +d; if (y < 100) y += 2000; if (mo < 1 || mo > 12 || d < 1 || d > 31) return null; return y + "-" + String(mo).padStart(2, "0") + "-" + String(d).padStart(2, "0"); };
+  let m = s.match(/^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})/); if (m) return ymd(m[1], m[2], m[3]);
+  m = s.match(/^(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{2,4})/); if (m) return ymd(m[3], m[2], m[1]);          // day first (dd/mm/yyyy)
+  m = s.match(/^(\d{1,2})(?:st|nd|rd|th)?[\s\-\/.,]*([A-Za-z]{3,9})[\s\-\/.,]*(\d{2,4})/); if (m && MONTHS[m[2].slice(0, 3).toLowerCase()]) return ymd(m[3], MONTHS[m[2].slice(0, 3).toLowerCase()], m[1]);
+  m = s.match(/^([A-Za-z]{3,9})[\s\-\/.,]*(\d{1,2})(?:st|nd|rd|th)?[\s,\-\/.]*(\d{2,4})/); if (m && MONTHS[m[1].slice(0, 3).toLowerCase()]) return ymd(m[3], MONTHS[m[1].slice(0, 3).toLowerCase()], m[2]);
+  return null;
+}
+const rCode = v => String(v == null ? "" : v).toUpperCase().replace(/[^A-Z0-9]/g, "").replace(/^0+(?=.)/, "");
+const rText = v => String(v == null ? "" : v).toLowerCase().replace(/\s+/g, " ").trim();
+// returns "Match" | "Mismatch" | "Unable to Verify"
+function rCompare(type, sv, ev, same) {
+  if (type === "semantic") return same === true ? "Match" : same === false ? "Mismatch" : "Unable to Verify";
+  if (type === "number") { const a = rNum(sv), b = rNum(ev); return a == null || b == null ? "Unable to Verify" : Math.abs(a - b) < 0.005 ? "Match" : "Mismatch"; }
+  if (type === "date") { const a = rDate(sv), b = rDate(ev); return !a || !b ? "Unable to Verify" : a === b ? "Match" : "Mismatch"; }
+  if (type === "code") return rCode(sv) === rCode(ev) ? "Match" : "Mismatch";
+  return rText(sv) === rText(ev) ? "Match" : "Mismatch";
+}
+function ruleSpecOk(sp, headers) {
+  if (!sp || !Array.isArray(sp.fields) || !Array.isArray(sp.rules) || !sp.rules.length) return false;
+  const keys = new Set(sp.fields.map(f => f.key));
+  return sp.fields.every(f => f.key && f.label && (!f.sample_column || headers.includes(f.sample_column))) && sp.rules.every(r => r.id && keys.has(r.field));
+}
+async function compileRules(rulesText, promptText, sample) {
+  const sys = `You convert an internal control's written rules into a fixed, machine-checkable specification. You do NOT test any data. Respond ONLY with JSON:
+{"id_column":"<exact sample header that best identifies a record, or ''>",
+ "fields":[{"key":"snake_case_key","label":"short readable name","sample_column":"<EXACT sample header that holds the sample value, or '' if the sample has no such column>","evidence_label":"what to read in the evidence document","type":"text|code|number|date|semantic"}],
+ "rules":[{"id":"R1","name":"short readable rule name","field":"<key of the field this rule compares>"}],
+ "locate":"plain-English steps for finding, for ONE sample record, the exact place in the evidence to read from (for example which order and which item line). Keep the admin's own steps and warnings, for example 'use the item line amount, not the order total'.",
+ "notes":"anything in the rules that cannot be checked by comparing a sample value with an evidence value (or empty)"}
+Rules: make one rule for every validation rule the admin wrote, in the same order, and keep the admin's own rule numbers and names when they exist (Rule 1 becomes R1). One rule compares exactly one field (the sample value against the evidence value). Field types: text = must be the same text; code = ids, codes and numbers that identify something; number = quantities and amounts; date = dates; semantic = wording may differ but the meaning must be the same (for example payment terms). The "rule_based_logic" is the primary source; "additional_testing_prompt" may add further comparable checks, put them after the rules. Use only sample_column values that exist exactly in "sample_headers".`;
+  const user = JSON.stringify({ rule_based_logic: rulesText, additional_testing_prompt: promptText || "(none)", sample_headers: sample.headers || [], sample_first_rows: (sample.rows || []).slice(0, 3) });
+  const sp = await callGemini(sys, user, [], 4);
+  return ruleSpecOk(sp, sample.headers || []) ? sp : null;
+}
+async function runRules(payload, ss, rulesText, promptText) {
+  const sample = ss.sample, headers = sample.headers || [], rows = (sample.rows || []).slice(0, MAX_ROWS);
+  const src = rulesText + "\n--\n" + promptText;
+  let spec = payload.ruleSpec && payload.ruleSpecSrc === src && ruleSpecOk(payload.ruleSpec, headers) ? payload.ruleSpec : null;
+  if (!spec) spec = await compileRules(rulesText, promptText, sample);
+  if (!spec) return null;
+  const cell = (r, col) => { if (!col) return ""; const v = Array.isArray(r) ? r[headers.indexOf(col)] : r[col]; return v instanceof Date ? v.toISOString().slice(0, 10) : v == null ? "" : String(v).trim(); };
+  const picked = ss.info.picked, rowNo = i => (picked ? picked[i] : i + 1) + 1;   // spreadsheet row number (header is row 1)
+  const recs = rows.map((r, i) => ({ row: rowNo(i), id: cell(r, spec.id_column), values: Object.fromEntries(spec.fields.map(f => [f.key, cell(r, f.sample_column)])) }));
+  const evidence = (payload.evidence || []).map(e => trimFile(e, RULE_TEXT_LIMIT));
+  const inlineParts = [];
+  (payload.evidence || []).filter(e => e.inline).forEach(e => { inlineParts.push({ text: "Evidence file attached: " + e.name }); inlineParts.push({ inlineData: { mimeType: e.inline.mime, data: e.inline.data } }); });
+  const sys = `You are a data-extraction assistant for an internal-controls test. Your ONLY job is to copy values out of the evidence. Do NOT judge whether anything matches and do NOT correct anything. Respond ONLY with JSON:
+{"results":[{"row":<the row number given>,"ambiguous":false,"note":"","values":{"<field key>":{"found":true,"value":"exactly as written in the evidence","same_meaning":null}}}]}
+For each record in "records": follow "locate" to find the right place in the evidence for THAT record, then read every field in "fields" from that place. Copy the value exactly as written (keep dates, numbers, codes and wording as they appear). If the place cannot be found (for example the order or the item line is not in any evidence file) or the field is not there, set found false and value "". Never use a value from another record, another line, or an order/invoice total in place of a line value. If more than one place could match the record and you cannot tell which, set ambiguous true and explain in note. For a field of type "semantic", also set same_meaning to true only if the evidence wording means the same as the record's sample value (same duration and same trigger/condition after ignoring wording and abbreviations), else false; for every other type same_meaning must be null. Return exactly one result for every record, using the same "row" number.`;
+  const batches = []; for (let i = 0; i < recs.length; i += RULE_BATCH) batches.push(recs.slice(i, i + RULE_BATCH));
+  const got = new Map(); let next = 0;
+  const worker = async () => {
+    while (next < batches.length) {
+      const b = batches[next++];
+      const user = JSON.stringify({ locate: spec.locate || "", full_rules_for_context: rulesText, fields: spec.fields.map(f => ({ key: f.key, label: f.label, read_from_evidence: f.evidence_label, type: f.type })), records: b.map(x => ({ row: x.row, sample_values: x.values })), evidence });
+      const out = await callGemini(sys, user, inlineParts, 5);
+      (Array.isArray(out.results) ? out.results : []).forEach(x => got.set(String(x.row), x));
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(RULE_PARALLEL, batches.length) }, worker));
+  // ---- the code decides ----
+  const fmap = Object.fromEntries(spec.fields.map(f => [f.key, f]));
+  const idHeader = "Record";
+  const columns = [idHeader, "Sample Row"];
+  spec.fields.forEach(f => columns.push(f.label + " (Sample)", f.label + " (Evidence)"));
+  spec.rules.forEach(r => columns.push(r.id + " " + r.name));
+  columns.push("Final Result", "Exception", "Remarks");
+  const records = [], exceptions = []; let np = 0, nf = 0, ne = 0;
+  recs.forEach(rc => {
+    const g = got.get(String(rc.row)), o = {}; o[idHeader] = rc.id || "Row " + rc.row; o["Sample Row"] = String(rc.row);
+    spec.fields.forEach(f => { const ev = g && g.values && g.values[f.key]; o[f.label + " (Sample)"] = rc.values[f.key] || "—"; o[f.label + " (Evidence)"] = ev && ev.found && !rBlank(ev.value) ? String(ev.value) : (g ? "NOT FOUND" : "—"); });
+    const res = [], bad = [];
+    spec.rules.forEach(r => {
+      const f = fmap[r.field], ev = g && g.values && g.values[r.field]; let v;
+      if (!g || g.ambiguous) v = "Unable to Verify";
+      else if (!ev || !ev.found) v = "Not Found";
+      else if (rBlank(rc.values[r.field]) || rBlank(ev.value)) v = "Unable to Verify";
+      else v = rCompare(f.type, rc.values[r.field], ev.value, ev.same_meaning);
+      o[r.id + " " + r.name] = v; res.push(v);
+      if (v !== "Match") bad.push({ r, f, v, sv: rc.values[r.field], ev: ev && ev.found ? ev.value : "" });
+    });
+    const final = res.includes("Mismatch") ? "FAIL" : (res.some(x => x !== "Match") ? "EXCEPTION" : "PASS");
+    o["Final Result"] = final; o.Exception = final === "PASS" ? "No" : "Yes";
+    if (final === "PASS") { o.Remarks = "All checks passed."; np++; }
+    else {
+      if (final === "FAIL") nf++; else ne++;
+      const lines = !g ? ["• The AI gave no answer for this record, so it could not be verified."] : g.ambiguous ? ["• More than one possible match was found in the evidence, so it is flagged for review." + (g.note ? " " + g.note : "")]
+        : bad.every(b => b.v === "Not Found") ? ["• Nothing was found in the evidence for this record (" + bad.map(b => b.f.label).join(", ") + " not found)."] : bad.map(b => b.v === "Mismatch" ? "• " + b.r.name + " (" + b.r.id + "): the sample shows " + b.sv + " but the evidence shows " + b.ev + "." : b.v === "Not Found" ? "• " + b.r.name + " (" + b.r.id + "): " + b.f.label + " was not found in the evidence." : "• " + b.r.name + " (" + b.r.id + "): the information is blank or unclear, so it could not be verified.");
+      o.Remarks = lines.join("\n");
+      exceptions.push({ record: o[idHeader] + " (row " + rc.row + ")", failed_field: bad.map(b => b.r.id + " " + b.r.name).join(", "), system_value: bad.map(b => b.sv).join(" | "), evidence_value: bad.map(b => b.ev || b.v).join(" | "), variance: "", reason: lines.join(" ").replace(/• /g, "") });
+    }
+    records.push(o);
+  });
+  const total = records.length, notes = String(spec.notes || "").trim();
+  return { overall_result: nf + ne ? "FAILED - " + (nf + ne) + " of " + total + " record(s) did not pass" : "PASSED", columns, records, exceptions,
+    summary: total + " record(s) checked against " + spec.rules.length + " rule(s) by fixed checks: " + np + " passed, " + nf + " failed, " + ne + " exception(s) (missing, unclear or ambiguous information)." + (notes ? " Not checked automatically: " + notes : ""),
+    sample_info: ss.info, rule_spec: spec, rule_spec_src: src, engine: "rules" };
+}
+// ==== RULE ENGINE END ====
+
 async function runAI(payload) {
   const ss = applySampleSize(payload.sample, payload.sampleSize);
   payload = { ...payload, sample: ss.sample };
+  const rulesText = String(payload.ruleLogic || "").trim();
+  if (rulesText) {   // Rule Based Logic present: checked by fixed code (see RULE ENGINE above)
+    const rr = await runRules(payload, ss, rulesText, String(payload.prompt || "").trim());
+    if (rr) return rr;
+    payload._note = "Note: the rules could not be turned into automatic checks, so the AI read them directly (results may vary between runs). Try writing each rule on its own line, saying which two values must be compared.";
+  }
   const sys = `You are an internal-financial-controls testing agent. You are given a control, a testing prompt, a sample file (the system data) and evidence files. Follow the testing prompt exactly. Compare the sample records against the evidence and report every mismatch honestly. Do not invent data.
 Respond ONLY with JSON of this shape:
 {"overall_result":"PASSED" or "FAILED" (optionally with a short reason),
@@ -87,8 +230,8 @@ If there are no exceptions, return an empty exceptions array and overall_result 
     sample_size: ss.info.mode === "universe" ? "Universe - test every record in the sample file" : "Test exactly these " + ss.info.tested + " records (already selected from " + ss.info.total + ")",
     control: payload.control,
     sample: trimFile(payload.sample),
-    evidence: (payload.evidence || []).map(trimFile),
-    ...(payload.extraSamples && payload.extraSamples.length ? { additional_sample_files: payload.extraSamples.map(trimFile) } : {}),
+    evidence: (payload.evidence || []).map(e => trimFile(e)),
+    ...(payload.extraSamples && payload.extraSamples.length ? { additional_sample_files: payload.extraSamples.map(e => trimFile(e)) } : {}),
   });
   const inlineParts = [];
   (payload.evidence || []).filter(e => e.inline).forEach(e => { inlineParts.push({ text: "Evidence file attached: " + e.name }); inlineParts.push({ inlineData: { mimeType: e.inline.mime, data: e.inline.data } }); });
@@ -132,6 +275,7 @@ If there are no exceptions, return an empty exceptions array and overall_result 
       parsed.exceptions = out;
       if (out.length && !/FAIL/i.test(String(parsed.overall_result || ""))) parsed.overall_result = "FAILED";
       parsed.sample_info = ss.info;
+      if (payload._note) parsed.summary = payload._note + " " + (parsed.summary || "");
       return parsed;
     }
     lastErr = (j.error && j.error.message) || ("AI error " + r.status);
@@ -286,7 +430,7 @@ function mutate(id, fn) { // re-read the shared state, change one control, save
 }
 function snapPeriod(x, period) { // keep every period's result, so a month can be viewed later
   if (!period || !x.lastRun) return; const a = x.lastRun.ai || {};
-  (x.periodRuns = x.periodRuns || {})[period] = { period, at: x.lastRun.at, status: x.status, exceptions: x.exceptions || 0, approval: x.approval ? { status: x.approval.status, note: x.approval.note, by: x.approval.by, at: x.approval.at } : null, overall: a.overall_result || "", summary: a.summary || "", ai: { overall_result: a.overall_result || "", summary: a.summary || "", sample_info: a.sample_info, columns: a.columns || [], records: (a.records || []).slice(0, 300), exceptions: (a.exceptions || []).slice(0, 200) }, model: x.lastRun.model || "", total: x.lastRun.total || (a.records || []).length, sampleName: x.lastRun.sampleName || "", evidenceNames: x.lastRun.evidenceNames || [], prompt: x.lastRun.prompt || "", ruleLogic: x.lastRun.ruleLogic || "" };
+  (x.periodRuns = x.periodRuns || {})[period] = { period, at: x.lastRun.at, status: x.status, exceptions: x.exceptions || 0, approval: x.approval ? { status: x.approval.status, note: x.approval.note, by: x.approval.by, at: x.approval.at } : null, overall: a.overall_result || "", summary: a.summary || "", ai: { overall_result: a.overall_result || "", summary: a.summary || "", sample_info: a.sample_info, rule_spec: a.rule_spec, columns: a.columns || [], records: (a.records || []).slice(0, 300), exceptions: (a.exceptions || []).slice(0, 200) }, model: x.lastRun.model || "", total: x.lastRun.total || (a.records || []).length, sampleName: x.lastRun.sampleName || "", evidenceNames: x.lastRun.evidenceNames || [], prompt: x.lastRun.prompt || "", ruleLogic: x.lastRun.ruleLogic || "" };
 }
 function pushHist(x, e) { (x.autoHistory = x.autoHistory || []).push({ at: nowTxt(), ...e }); x.autoHistory = x.autoHistory.slice(-30); }
 const MIMES = { pdf: "application/pdf", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp" };
@@ -325,12 +469,13 @@ async function autoPeriod(c, R, opts, ctx) {
   ctx.ran++;
     try {
     const inp = await loadInputs(R);
-    const j = await runAI({ prompt: c.testingPrompt, ruleLogic: c.ruleLogic || "", sampleSize: c.sampleSize === undefined ? "universe" : c.sampleSize, control: c.raw || { "Control ID": c.id, Risk: c.risk }, sample: inp.sample, extraSamples: inp.extraSamples, evidence: inp.evidence });
+    const j = await runAI({ prompt: c.testingPrompt, ruleLogic: c.ruleLogic || "", ruleSpec: c.ruleSpec, ruleSpecSrc: c.ruleSpecSrc, sampleSize: c.sampleSize === undefined ? "universe" : c.sampleSize, control: c.raw || { "Control ID": c.id, Risk: c.risk }, sample: inp.sample, extraSamples: inp.extraSamples, evidence: inp.evidence });
     const evNames = R.evid.map(x => x.name), names = [R.samples[0].name, ...evNames], period = R.period;
     const run = { at: nowTxt(), mode: "llm", model: MODEL, prompt: c.testingPrompt, ruleLogic: c.ruleLogic || "", sampleName: inp.sample.name, evidenceNames: evNames, ai: j, total: (j.records || []).length, matched: 0, exceptions: (j.exceptions || []).length, rows: [], auto: true, source: "OneDrive", period: period || "" };
     const clean = isCleanRun(run), exc = clean ? 0 : excCount(run);
     mutate(c.id, (x, events) => {
       (x.autoSigs = x.autoSigs || {})[key] = R.sig; if (x.autoFail) delete x.autoFail[key]; if (x.autoPeriodIssues) delete x.autoPeriodIssues[key];
+      if (j.rule_spec) { x.ruleSpec = j.rule_spec; x.ruleSpecSrc = j.rule_spec_src; }
       x.lastRun = run; x.status = clean ? "Passed" : "Pending Approval"; x.exceptions = exc;
       x.approval = clean ? { status: "Auto-Approved", note: "100% match - no exceptions found. Approver review not required.", by: "System (auto-run)", at: nowTxt() } : { status: "Pending Approval", note: "", by: "", at: nowTxt() };
       (x.approvalLog = x.approvalLog || []).push({ ...x.approval, note: clean ? x.approval.note : "Automated run from OneDrive submitted for approval (" + R.samples[0].name + ")" });
